@@ -1,6 +1,11 @@
 pluginManagement {
     includeBuild("build-logic")
     repositories {
+        // 官方仓库优先（阿里云镜像对部分插件会 502，Gradle 遇 5xx 不回退）
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+        // 国内镜像兜底
         maven { url 'https://maven.aliyun.com/repository/gradle-plugin' }
         maven { url 'https://maven.aliyun.com/repository/public' }
         maven { url 'https://maven.aliyun.com/repository/google' }
@@ -9,10 +14,13 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
+        google()
+        mavenCentral()
+        maven { url 'https://www.jitpack.io' }
+        // 国内镜像兜底
         maven { url 'https://maven.aliyun.com/repository/google' }
         maven { url 'https://maven.aliyun.com/repository/public' }
         maven { url 'https://maven.aliyun.com/repository/central' }
-        maven { url 'https://www.jitpack.io' }
     }
 
     versionCatalogs {
