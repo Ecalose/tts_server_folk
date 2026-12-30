@@ -6,7 +6,7 @@
 ![GitHub release](https://img.shields.io/github/downloads/jing332/tts-server-android/total)
 ![GitHub release (latest by date)](https://img.shields.io/github/downloads/jing332/tts-server-android/latest/total)
 
-# TTS Server [![](https://img.shields.io/badge/Q%E7%BE%A4-124841768-blue)](https://jq.qq.com/?_wv=1027&k=y7WCDjEA)
+# TTS Server
 
 <details>
   <summary>查看截图</summary>
