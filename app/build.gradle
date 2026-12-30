@@ -37,6 +37,11 @@ android {
             arg("room.expandProjection", "true")
         }
 
+        // 只打包 arm64-v8a 的本地库（主用 64 位 ARM 设备）
+        ndk {
+            abiFilters 'arm64-v8a'
+        }
+
         // 读取strings.xml所在文件夹 获得应用支持的语言
         tasks.register('buildTranslationArray') {
             def defaultCode = "zh-CN"
