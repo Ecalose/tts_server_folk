@@ -20,6 +20,11 @@ import android.util.Log
  * 鉴权：Authorization: Bearer <token>（网页登录后的 token，非 Cookie）。
  */
 object DeepSeekClient {
+    // 诊断文件改存应用私有目录（原 /sdcard/Download/deepseek_sse.txt 需要全文件权限）
+    private val debugSseFile: java.io.File by lazy {
+        java.io.File(splitties.init.appCtx.filesDir, "deepseek_sse.txt")
+    }
+
     private val client = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.SECONDS)
@@ -172,7 +177,7 @@ object DeepSeekClient {
      */
     suspend fun parseSse(src: okio.BufferedSource, onDelta: suspend (String) -> Unit) {
         try {
-            java.io.File("/sdcard/Download/deepseek_sse.txt").writeText(
+            debugSseFile.writeText(
                 "=== parseSse @ ${System.currentTimeMillis()} ===\n"
             )
         } catch (_: Exception) {
@@ -243,7 +248,7 @@ object DeepSeekClient {
     /** 诊断用：原始行写文件 + Logcat（失败静默）。 */
     private fun logRaw(line: String) {
         try {
-            java.io.File("/sdcard/Download/deepseek_sse.txt").appendText(line + "\n")
+            debugSseFile.appendText(line + "\n")
         } catch (_: Exception) {
         }
         try {

@@ -1,6 +1,8 @@
 package com.github.jing332.tts_server_android.compose.systts
 
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -29,8 +31,6 @@ import com.github.jing332.common.utils.ClipboardUtils
 import com.github.jing332.common.utils.toast
 import com.github.jing332.tts_server_android.R
 import com.github.jing332.tts_server_android.compose.systts.directlink.LinkUploadSelectionDialog
-import com.github.jing332.tts_server_android.ui.AppActivityResultContracts
-import com.github.jing332.tts_server_android.ui.FilePickerActivity
 import com.github.jing332.tts_server_android.ui.view.BigTextView
 
 
@@ -45,8 +45,21 @@ fun ConfigExportBottomSheet(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
+    // SAF 保存文件（替代原 FilePickerActivity 的写文件，不需要存储权限）
     val fileSaver =
-        rememberLauncherForActivityResult(AppActivityResultContracts.filePickerActivity()) {
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.CreateDocument("application/json")
+        ) { uri ->
+            uri?.let {
+                runCatching {
+                    context.contentResolver.openOutputStream(it)?.use { os ->
+                        os.write(json.toByteArray())
+                    }
+                    context.toast(R.string.save_success)
+                }.onFailure {
+                    context.toast(R.string.file_save_failed, it.message ?: "")
+                }
+            }
         }
 
     var showSelectUploadTargetDialog by remember { mutableStateOf(false) }
@@ -83,13 +96,7 @@ fun ConfigExportBottomSheet(
 
                 TextButton(
                     onClick = {
-                        fileSaver.launch(
-                            FilePickerActivity.RequestSaveFile(
-                                fileName = fileName,
-                                fileMime = "application/json",
-                                fileBytes = json.toByteArray()
-                            )
-                        )
+                        fileSaver.launch(fileName)
                     }) {
                     Text(stringResource(id = R.string.save_as_file))
                 }

@@ -2,6 +2,7 @@ package com.github.jing332.tts_server_android.compose.systts
 
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
@@ -58,8 +59,6 @@ import com.github.jing332.common.utils.longToast
 import com.github.jing332.common.utils.toJsonListString
 import com.github.jing332.compose.widgets.AppDialog
 import com.github.jing332.tts_server_android.R
-import com.github.jing332.tts_server_android.ui.AppActivityResultContracts
-import com.github.jing332.tts_server_android.ui.FilePickerActivity
 import com.github.jing332.tts_server_android.ui.view.AppDialogs.displayErrorDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -198,10 +197,10 @@ fun ConfigImportBottomSheet(
 
                             ImportSource.FILE -> {
                                 val filePicker =
-                                    rememberLauncherForActivityResult(contract = AppActivityResultContracts.filePickerActivity()) {
-                                        it.second?.let { uri ->
-                                            path = uri.toString()
-                                        }
+                                    rememberLauncherForActivityResult(
+                                        contract = ActivityResultContracts.OpenDocument()
+                                    ) { uri ->
+                                        uri?.let { path = it.toString() }
                                     }
 
                                 OutlinedTextField(
@@ -213,8 +212,11 @@ fun ConfigImportBottomSheet(
                                     trailingIcon = {
                                         IconButton(onClick = {
                                             filePicker.launch(
-                                                FilePickerActivity.RequestSelectFile(
-                                                    listOf("application/json", "text/*")
+                                                arrayOf(
+                                                    "application/json",
+                                                    "application/zip",
+                                                    "text/plain",
+                                                    "text/*"
                                                 )
                                             )
                                         }) {

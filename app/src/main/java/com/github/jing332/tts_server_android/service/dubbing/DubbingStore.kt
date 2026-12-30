@@ -4,6 +4,7 @@ import com.github.jing332.common.audio.AudioUtils
 import com.github.jing332.tts_server_android.conf.AppConfig
 import org.json.JSONArray
 import org.json.JSONObject
+import splitties.init.appCtx
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
@@ -14,14 +15,19 @@ import java.util.Locale
  * 配音悬浮窗的文件与编号管理。
  *
  * 目录约定（沿用旧脚本，兼容已有素材）：
- * - /sdcard/0txt/   原始台词文本、导出的合并字幕 zimu.txt
- * - /sdcard/0zimu/  每条台词一个文件 NNN.txt（三位数字编号）
- * - /sdcard/00mp3/  合成音频 NNN.wav / NNN.mp3
+ * - {ROOT}/0txt/   原始台词文本、导出的合并字幕 zimu.txt
+ * - {ROOT}/0zimu/  每条台词一个文件 NNN.txt（三位数字编号）
+ * - {ROOT}/00mp3/  合成音频 NNN.wav / NNN.mp3
+ *
+ * 说明：ROOT 原为 /storage/emulated/0（需要 MANAGE_EXTERNAL_STORAGE 全文件权限），
+ * 已改为应用外部目录 Android/data/<包名>/files，无需任何存储权限即可读写。
  *
  * 编号从大到小递减（默认从 999 开始），与旧脚本一致。
  */
 object DubbingStore {
-    private const val ROOT = "/storage/emulated/0"
+    private val ROOT: String by lazy {
+        (appCtx.getExternalFilesDir(null) ?: appCtx.filesDir).absolutePath
+    }
     /** 源文本 / 字幕统一放 0txt（各前缀系列共用，不随前缀切换） */
     val txtDir = File("$ROOT/0txt")
 

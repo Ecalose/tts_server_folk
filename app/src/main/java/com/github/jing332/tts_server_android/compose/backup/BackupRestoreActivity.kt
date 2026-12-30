@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.text.format.Formatter
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -28,8 +29,6 @@ import com.github.jing332.tts_server_android.compose.ComposeActivity
 import com.github.jing332.tts_server_android.compose.settings.BasePreferenceWidget
 import com.github.jing332.tts_server_android.compose.theme.AppTheme
 import com.github.jing332.tts_server_android.conf.AppConfig
-import com.github.jing332.tts_server_android.ui.AppActivityResultContracts
-import com.github.jing332.tts_server_android.ui.FilePickerActivity
 import com.github.jing332.tts_server_android.ui.view.AppDialogs.displayErrorDialog
 import com.thegrizzlylabs.sardineandroid.DavResource 
 import kotlinx.coroutines.Dispatchers
@@ -62,14 +61,22 @@ class BackupRestoreActivity : ComposeActivity() {
                         title = { Text(stringResource(R.string.restore)) },
                         text = {
                             Column(Modifier.fillMaxWidth()) {
-                                val filePicker = rememberLauncherForActivityResult(contract = AppActivityResultContracts.filePickerActivity()) { result ->
-                                    showRestoreMenu = false
-                                    result?.second?.let { uri -> showFromFileRestoreDialog.value = uri.readBytes(this@BackupRestoreActivity) }
-                                }
+                                val filePicker =
+                                    rememberLauncherForActivityResult(
+                                        contract = ActivityResultContracts.OpenDocument()
+                                    ) { uri ->
+                                        showRestoreMenu = false
+                                        uri?.let {
+                                            showFromFileRestoreDialog.value =
+                                                it.readBytes(this@BackupRestoreActivity)
+                                        }
+                                    }
                                 ListItem(
-                                    modifier = Modifier.clickable { 
-                                        // 🛠️ 修复：传入 ZIP 专用 MIME 类型，确保系统选择器可以选中 ZIP 文件
-                                        filePicker.launch(FilePickerActivity.RequestSelectFile(listOf("application/zip", "application/x-zip-compressed"))) 
+                                    modifier = Modifier.clickable {
+                                        // SAF 选择 ZIP（无需存储权限）
+                                        filePicker.launch(
+                                            arrayOf("application/zip", "application/x-zip-compressed")
+                                        )
                                     },
                                     headlineContent = { Text(stringResource(R.string.file_picker_mode_system)) },
                                     leadingContent = { Icon(Icons.Default.FolderOpen, null) },

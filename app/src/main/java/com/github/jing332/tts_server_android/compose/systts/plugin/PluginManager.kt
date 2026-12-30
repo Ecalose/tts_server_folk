@@ -7,11 +7,14 @@ import java.io.File
 
 class PluginManager(private val plugin: Plugin) {
     companion object {
-        // 缓存目录：/storage/emulated/0/Download/chajian
-        const val CACHE_BASE_DIR = "/storage/emulated/0/Download/chajian"
+        // 原为 /storage/emulated/0/Download/chajian（需要全文件权限），
+        // 改为应用外部目录下的 plugin_cache
+        val CACHE_BASE_DIR: String by lazy {
+            File(appCtx.getExternalFilesDir("plugin_cache") ?: appCtx.filesDir, "").absolutePath
+        }
     }
 
-    // 存储路径：/storage/emulated/0/Download/chajian/<pluginId>
+    // 存储路径：<CACHE_BASE_DIR>/<pluginId>
     private val cacheDir = File(CACHE_BASE_DIR, plugin.pluginId)
 
     // 旧的存储路径：ExternalCacheDir (用于清理残留)

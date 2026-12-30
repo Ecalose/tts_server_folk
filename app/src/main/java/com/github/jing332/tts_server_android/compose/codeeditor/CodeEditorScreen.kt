@@ -1,6 +1,7 @@
 package com.github.jing332.tts_server_android.compose.codeeditor
 
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -80,8 +81,6 @@ import com.github.jing332.compose.widgets.LongClickIconButton
 import com.github.jing332.script.JsBeautify
 import com.github.jing332.tts_server_android.R
 import com.github.jing332.tts_server_android.conf.CodeEditorConfig
-import com.github.jing332.tts_server_android.ui.AppActivityResultContracts
-import com.github.jing332.tts_server_android.ui.FilePickerActivity
 import com.github.jing332.tts_server_android.ui.view.AppDialogs.displayErrorDialog
 import io.github.rosemoe.sora.text.Content
 import io.github.rosemoe.sora.text.ContentListener
@@ -135,11 +134,25 @@ fun CodeEditorScreen(
     if (showRemoteSyncDialog)
         RemoteSyncSettings { showRemoteSyncDialog = false }
 
-    val fileSaver =
-        rememberLauncherForActivityResult(AppActivityResultContracts.filePickerActivity()) {
-        }
-
     val context = LocalContext.current
+
+    // SAF 保存文件（替代 FilePickerActivity，不需要存储权限）
+    val pendingSave = remember { mutableStateOf<Pair<String, ByteArray>?>(null) }
+    val fileSaver =
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.CreateDocument("text/plain")
+        ) { uri ->
+            val pending = pendingSave.value
+            pendingSave.value = null
+            if (uri != null && pending != null) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri)?.use { it.write(pending.second) }
+                    context.longToast(R.string.save_success)
+                }.onFailure { e ->
+                    context.displayErrorDialog(e)
+                }
+            }
+        }
     val scope = rememberCoroutineScope()
     LaunchedEffect(vm) {
         if (CodeEditorConfig.isRemoteSyncEnabled.value)
@@ -278,12 +291,8 @@ fun CodeEditorScreen(
                                     text = { Text(stringResource(id = R.string.save_as_file)) },
                                     onClick = {
                                         onSaveFile.invoke().let {
-                                            fileSaver.launch(
-                                                FilePickerActivity.RequestSaveFile(
-                                                    fileName = it.first,
-                                                    fileBytes = it.second
-                                                )
-                                            )
+                                            pendingSave.value = it
+                                            fileSaver.launch(it.first)
                                         }
                                     },
                                     leadingIcon = {

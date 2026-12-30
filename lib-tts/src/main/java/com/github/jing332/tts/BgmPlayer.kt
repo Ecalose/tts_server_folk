@@ -7,6 +7,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import com.github.jing332.common.utils.AudioDocumentUtils.listAudioDocuments
 import com.github.jing332.common.utils.FileUtils
 import com.github.jing332.common.utils.FileUtils.mimeType
 import com.github.jing332.tts.synthesizer.BgmSource
@@ -15,6 +16,8 @@ import com.github.jing332.tts.synthesizer.event.NormalEvent
 import io.github.oshai.kotlinlogging.KotlinLogging
 import java.io.File
 import kotlin.math.pow
+import android.net.Uri
+import android.provider.DocumentsContract
 
 
 class BgmPlayer(val context: SynthesizerContext) : IBgmPlayer {
@@ -107,15 +110,35 @@ class BgmPlayer(val context: SynthesizerContext) : IBgmPlayer {
         exoPlayer?.stop()
         exoPlayer?.clearMediaItems()
         for (source in list) {
-            val file = File(source.path)
-            if (file.isDirectory) {
-                val allFiles = FileUtils.getAllFilesInFolder(file)
-                    .run { if (context.cfg.bgmShuffleEnabled()) this.shuffled() else this }
-                for (subFile in allFiles) {
-                    if (!addMediaItem(source, subFile)) continue
+            val path = source.path
+            when {
+                // SAF 条目：content:// 文档（单个音频）或 tree（文件夹）
+                path.startsWith("content://") -> {
+                    val uri = Uri.parse(path)
+                    if (DocumentsContract.isTreeUri(uri)) {
+                        val docs = context.androidContext.listAudioDocuments(uri)
+                            .run { if (context.cfg.bgmShuffleEnabled()) this.shuffled() else this }
+                        for ((docUri, _) in docs) {
+                            if (!addMediaItem(source, docUri)) continue
+                        }
+                    } else {
+                        addMediaItem(source, uri)
+                    }
                 }
-            } else if (file.isFile) {
-                addMediaItem(source, file)
+
+                // 旧版本绝对路径（legacy）
+                else -> {
+                    val file = File(path)
+                    if (file.isDirectory) {
+                        val allFiles = FileUtils.getAllFilesInFolder(file)
+                            .run { if (context.cfg.bgmShuffleEnabled()) this.shuffled() else this }
+                        for (subFile in allFiles) {
+                            if (!addMediaItem(source, subFile)) continue
+                        }
+                    } else if (file.isFile) {
+                        addMediaItem(source, file)
+                    }
+                }
             }
         }
         exoPlayer?.prepare()
@@ -130,6 +153,17 @@ class BgmPlayer(val context: SynthesizerContext) : IBgmPlayer {
             MediaItem.Builder().setTag(source).setUri(file.absolutePath).build()
         exoPlayer?.addMediaItem(item)
 
+        return true
+    }
+
+    /** SAF 文档 URI 版本（ExoPlayer 可直接播放 content:// URI） */
+    private fun addMediaItem(source: BgmSource, uri: Uri): Boolean {
+        val mime = context.androidContext.contentResolver.getType(uri)
+        // 无法判定 mime 时不排除（部分 provider 不返回），audio 前缀不符则跳过
+        if (mime != null && !mime.startsWith("audio")) return false
+
+        val item = MediaItem.Builder().setTag(source).setUri(uri).build()
+        exoPlayer?.addMediaItem(item)
         return true
     }
 

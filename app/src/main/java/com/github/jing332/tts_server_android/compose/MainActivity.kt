@@ -102,18 +102,7 @@ class MainActivity : ComposeActivity() {
             DubbingFloatingService.start(this)
         }
 
-        // 自动申请管理全部文件权限
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()) {
-            try {
-                val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION)
-                intent.data = Uri.parse("package:$packageName")
-                startActivity(intent)
-            } catch (e: Exception) {
-                val intent = Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
-                startActivity(intent)
-            }
-        }
-
+        // 不再自动申请「管理全部文件」权限：文件选择已改为 SAF，应用私有目录读写无需权限
         setContent {
             AppTheme {
                 var showAutoCheckUpdaterDialog by remember { mutableStateOf(false) }

@@ -316,7 +316,8 @@ internal fun ListManagerScreen(
      * 按目录分组生成 JSON 文件（仅扫描根目录 + 一级子文件夹，更深层级忽略）。
      */
     suspend fun refreshCloneAudioList(context: android.content.Context) {
-        val basePath = "/sdcard/data/"
+        // 原为 /sdcard/data/（需要全文件权限），改为应用外部目录下的 data/
+        val basePath = File(AppConst.externalFilesDir, "data").absolutePath + "/"
         val targetExts = listOf(".mp3", ".wav")
         val outputJson = basePath + "音频列表.json"
 

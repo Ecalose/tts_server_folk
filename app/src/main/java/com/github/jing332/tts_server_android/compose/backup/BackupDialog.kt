@@ -2,6 +2,7 @@ package com.github.jing332.tts_server_android.compose.backup
 
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,8 +26,6 @@ import com.github.jing332.compose.widgets.AppDialog
 import com.github.jing332.compose.widgets.TextCheckBox
 import com.github.jing332.tts_server_android.R
 import com.github.jing332.tts_server_android.conf.AppConfig
-import com.github.jing332.tts_server_android.ui.AppActivityResultContracts
-import com.github.jing332.tts_server_android.ui.FilePickerActivity
 import com.github.jing332.tts_server_android.ui.view.AppDialogs.displayErrorDialog
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -38,11 +37,27 @@ internal fun BackupDialog(
     onDismissRequest: () -> Unit,
     vm: BackupRestoreViewModel = viewModel(),
 ) {
-    val filePicker =
-        rememberLauncherForActivityResult(contract = AppActivityResultContracts.filePickerActivity())
-        {}
-
     val context = LocalContext.current
+
+    // SAF 保存备份 zip（替代 FilePickerActivity，不需要存储权限）
+    val pendingSave = remember { mutableStateOf<ByteArray?>(null) }
+    val fileSaver =
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.CreateDocument("application/zip")
+        ) { uri ->
+            val bytes = pendingSave.value
+            pendingSave.value = null
+            if (uri != null && bytes != null) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                    Toast.makeText(context, context.getString(R.string.save_success), Toast.LENGTH_SHORT)
+                        .show()
+                }.onFailure {
+                    context.displayErrorDialog(it, context.getString(R.string.backup))
+                }
+            }
+        }
+
     val scope = rememberCoroutineScope()
     var uploadToWebDav by remember { mutableStateOf(false) }
     
@@ -114,13 +129,8 @@ internal fun BackupDialog(
                             vm.uploadToWebDav(data, fileName)
                             Toast.makeText(context, context.getString(R.string.backup_uploaded_success), Toast.LENGTH_LONG).show()
                         } else {
-                            filePicker.launch(
-                                FilePickerActivity.RequestSaveFile(
-                                    fileName = fileName,
-                                    fileMime = "application/zip",
-                                    fileBytes = data
-                                )
-                            )
+                            pendingSave.value = data
+                            fileSaver.launch(fileName)
                         }
                     }.onFailure {
                         context.displayErrorDialog(it, context.getString(R.string.backup))

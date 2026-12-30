@@ -17,14 +17,15 @@
         </intent>
     </queries>
 
+    <!-- BGM 等文件选择已迁移 SAF（Document Picker / 文件夹树），
+         不再申请全文件访问（MANAGE_EXTERNAL_STORAGE）。
+         READ_EXTERNAL_STORAGE 仅用于 Android 11-12 上兼容旧版本绝对路径 BGM（maxSdkVersion=32）。 -->
     <uses-permission
-        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
-        tools:ignore="ScopedStorage" />
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
@@ -43,7 +44,6 @@
         android:allowBackup="true"
         android:icon="@mipmap/ic_app_launcher"
         android:label="@string/app_name"
-        android:requestLegacyExternalStorage="true"
         android:roundIcon="@mipmap/ic_app_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.TtsServer"
@@ -99,9 +99,6 @@
                 <data android:pathPattern=".*\\.ZIP" />
             </intent-filter>
         </activity>
-        <activity
-            android:name=".ui.FilePickerActivity"
-            android:theme="@style/TranslucentTheme" />
         <activity
             android:name=".compose.systts.speechrule.SpeechRuleManagerActivity"
             android:exported="true"
