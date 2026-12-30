@@ -16,9 +16,9 @@ def gitCommits = 1509         // versionCode
 ## 一、环境依赖
 
 ### 1. JDK
-- **JDK 21**。主模块 `app` 使用 `kotlin { jvmToolchain(21) }`（见 `app/build.gradle:154`）。
-- Android Gradle Plugin 8.8.1 要求编译环境至少为 **JDK 17**，推荐使用 21。
-- 各子模块 `sourceCompatibility` 要求不同（1.8 / 11 / 17），统一使用 JDK 21 可全部满足。
+- **JDK 25**。主模块 `app` 使用 `kotlin { jvmToolchain(25) }`（见 `app/build.gradle`）。
+- Android Gradle Plugin 9.5.3 + Gradle 9.9.4，两者都可直接运行在 JDK 25 上。
+- 各子模块 `jvmTarget` 要求不同（1.8 / 11 / 17），统一用 JDK 25 工具链编译即可。
 
 ### 2. Android SDK
 在 `gradle/libs.versions.toml` 中定义：
@@ -37,8 +37,7 @@ def gitCommits = 1509         // versionCode
 SDK 路径通过 `local.properties` 的 `sdk.dir` 指定，例如 `sdk.dir=/root/Android/Sdk`。
 
 ### 3. Gradle
-- **Gradle 8.10.2**，由项目 `gradle/wrapper/gradle-wrapper.properties` 指定，通过仓库提供的 `gradlew` / `gradlew.bat` 自动下载，**无需手动安装**。
-- 镜像已配置为腾讯云：`https://mirrors.cloud.tencent.com/gradle/gradle-8.10.2-bin.zip`。
+- **Gradle 9.9.4**，由项目 `gradle/wrapper/gradle-wrapper.properties` 指定，通过仓库提供的 `gradlew` / `gradlew.bat` 自动下载，**无需手动安装**。
 
 ### 4. 其余系统依赖
 - **无需 NDK / CMake**（无 `externalNativeBuild` 或 `ndkVersion` 配置）。
@@ -49,11 +48,11 @@ SDK 路径通过 `local.properties` 的 `sdk.dir` 指定，例如 `sdk.dir=/root
 
 | 类别 | 版本 |
 |------|------|
-| Kotlin | 2.1.10 |
-| Android Gradle Plugin | 8.8.1 |
-| KSP | 2.1.10-1.0.29 |
+| Kotlin | 2.5.0 |
+| Android Gradle Plugin | 9.5.3 |
+| KSP | 2.3.16 |
 | Compose BOM | 2025.02.00 |
-| Room | 2.6.1 |
+| Room | 2.7.2 |
 | OkHttp | 4.12.0 |
 | ktor-server | 3.0.3 |
 | about-libraries | 10.9.2 |
