@@ -9,6 +9,8 @@
 local.properties
 
 *.jks
+# CI 兜底签名用的公开 keystore（未配置 secrets 时 pre-release 的签名，见 .github/workflows/build.yml）
+!ci-signing.jks
 
 .kotlin
 .gitignore

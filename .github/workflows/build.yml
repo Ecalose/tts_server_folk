@@ -38,10 +38,9 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      # 可选签名：仓库 Secrets 配了 KEY_STORE（keystore 的 base64）等四项才产出签名 release，
-      # 否则只出 debug 包（AGP 用内置 debug keystore 自动签名，可直接安装）。
-      # 需要的 Secrets: KEY_STORE(base64 的 .jks) / STORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD
-      - name: Configure signing (optional)
+      # 签名：优先用仓库 Secrets 的 KEY_STORE（keystore 的 base64）+ STORE_PASSWORD/KEY_ALIAS/KEY_PASSWORD；
+      # 没配置时退回仓库内的公开 CI keystore（ci-signing.jks），保证 pre-release 的 release APK 可安装且签名稳定。
+      - name: Configure signing
         id: signing
         env:
           KEY_STORE: ${{ secrets.KEY_STORE }}
@@ -57,9 +56,15 @@ jobs:
               printf 'KEY_ALIAS=%s\n' "$KEY_ALIAS"
               printf 'KEY_PASSWORD=%s\n' "$KEY_PASSWORD"
             } >> local.properties
-            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "source=secret" >> "$GITHUB_OUTPUT"
           else
-            echo "signed=false" >> "$GITHUB_OUTPUT"
+            {
+              printf 'KEYSTORE_FILE=%s\n' "$GITHUB_WORKSPACE/ci-signing.jks"
+              printf 'STORE_PASSWORD=ci-signing\n'
+              printf 'KEY_ALIAS=ci\n'
+              printf 'KEY_PASSWORD=ci-signing\n'
+            } >> local.properties
+            echo "source=ci-keystore" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Build Debug
@@ -69,7 +74,6 @@ jobs:
             --build-cache --parallel --warning-mode all
 
       - name: Build Release
-        if: steps.signing.outputs.signed == 'true'
         run: |
           ./gradlew assemble${{ matrix.flavor }}Release \
             --build-cache --parallel --warning-mode all
@@ -81,14 +85,13 @@ jobs:
           path: ${{ env.outputs_dir }}/apk/${{ matrix.flavor }}/debug/*.apk
 
       - name: Upload Release APK
-        if: steps.signing.outputs.signed == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: TTS-Server_${{ matrix.flavor }}_release
           path: ${{ env.outputs_dir }}/apk/${{ matrix.flavor }}/release/*.apk
 
-  # 固定 pre-release：main 的 push / 手动触发时，把构建出的 APK 全部传到 tag = pre-release 的预发布页
-  # （每次覆盖同名 asset；PR 不发布）
+  # 固定 pre-release：main 的 push / 手动触发时，把 release（R8 混淆）APK 传到 tag = pre-release 的预发布页
+  # （每次先清旧 asset 再上传；PR 不发布）
   publish:
     needs: build
     if: github.event_name != 'pull_request'
@@ -98,15 +101,15 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: TTS-Server_*
+          pattern: TTS-Server_*_release
           path: artifacts
 
       - name: Collect APKs
         run: |
           mkdir -p upload
-          for d in artifacts/TTS-Server_*; do
+          for d in artifacts/TTS-Server_*_release; do
             [ -d "$d" ] || continue
-            flavor=$(basename "$d" | sed -E 's/^TTS-Server_([a-z]+)_(debug|release)$/\1/')
+            flavor=$(basename "$d" | sed -E 's/^TTS-Server_([a-z]+)_release$/\1/')
             for f in "$d"/*.apk; do
               [ -e "$f" ] || continue
               base=$(basename "$f")
@@ -121,9 +124,13 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           TAG=pre-release
-          NOTES="自动构建，commit ${{ github.sha }}"
+          NOTES="自动构建（release / R8），commit ${{ github.sha }}"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release edit "$TAG" --prerelease --title "Pre Release (自动构建)" --notes "$NOTES"
+            # 清掉旧 asset（含早期上传的 debug 包），避免残留
+            gh release view "$TAG" --json assets --jq '.assets[].name' | while read -r name; do
+              [ -n "$name" ] && gh release delete-asset "$TAG" "$name" -y
+            done
           else
             gh release create "$TAG" --prerelease --target "$GITHUB_SHA" --title "Pre Release (自动构建)" --notes "$NOTES"
           fi
