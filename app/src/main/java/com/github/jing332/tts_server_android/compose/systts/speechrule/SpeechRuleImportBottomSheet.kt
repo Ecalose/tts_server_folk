@@ -23,6 +23,7 @@ fun SpeechRuleImportBottomSheet(onDismissRequest: () -> Unit) {
             onSelectedList = {
                  dbm.speechRuleDao.insert(*it.map { speechRule -> speechRule as SpeechRule }.toTypedArray())
 
+                if (it.isNotEmpty()) onDismissRequest()
                 it.size
             }
         )

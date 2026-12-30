@@ -27,6 +27,7 @@ import kotlinx.coroutines.launch
 internal fun RestoreDialog(
     onDismissRequest: () -> Unit,
     bytes: ByteArray, 
+    onRestored: () -> Unit = {},
     vm: BackupRestoreViewModel = viewModel()
 ) {
     var isLoading by remember { mutableStateOf(true) }
@@ -69,7 +70,10 @@ internal fun RestoreDialog(
                 }
             } else {
                 if (!isLoading) {
-                    TextButton(onClick = onDismissRequest) {
+                    TextButton(onClick = {
+                        onDismissRequest()
+                        onRestored()
+                    }) {
                         Text(stringResource(id = R.string.confirm))
                     }
                 }

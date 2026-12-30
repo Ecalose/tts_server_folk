@@ -37,6 +37,8 @@ import kotlinx.coroutines.withContext
 
 class BackupRestoreActivity : ComposeActivity() {
     private var showFromFileRestoreDialog = mutableStateOf<ByteArray?>(null)
+    // 是否由外部 intent（分享/打开 zip）拉起：恢复成功后直接退出 Activity
+    private var restoreFromIntent = false
 
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -164,7 +166,11 @@ class BackupRestoreActivity : ComposeActivity() {
                 }
 
                 if (showFromFileRestoreDialog.value != null) {
-                    RestoreDialog(bytes = showFromFileRestoreDialog.value!!, onDismissRequest = { showFromFileRestoreDialog.value = null })
+                    RestoreDialog(
+                        bytes = showFromFileRestoreDialog.value!!,
+                        onDismissRequest = { showFromFileRestoreDialog.value = null },
+                        onRestored = { if (restoreFromIntent) finish() }
+                    )
                 }
 
                 Scaffold(topBar = {
@@ -198,7 +204,10 @@ class BackupRestoreActivity : ComposeActivity() {
     }
 
     private fun restoreFromIntent(intent: Intent?) {
-        intent?.data?.let { uri -> showFromFileRestoreDialog.value = uri.readBytes(this) }
+        intent?.data?.let { uri ->
+            restoreFromIntent = true
+            showFromFileRestoreDialog.value = uri.readBytes(this)
+        }
         intent?.data = null
     }
 

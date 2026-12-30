@@ -27,6 +27,7 @@ fun PluginImportBottomSheet(onDismissRequest: () -> Unit) {
             },
             onSelectedList = {
                 dbm.pluginDao.insert(*it.map { plugin -> plugin as Plugin }.toTypedArray())
+                if (it.isNotEmpty()) onDismissRequest()
                 it.size
             }
         )

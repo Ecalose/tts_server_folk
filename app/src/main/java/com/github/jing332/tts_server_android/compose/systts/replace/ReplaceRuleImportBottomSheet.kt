@@ -33,6 +33,7 @@ fun ReplaceRuleImportBottomSheet(onDismissRequest: () -> Unit) {
                     dbm.replaceRuleDao.insertGroup(group)
                 }
                 dbm.replaceRuleDao.updateAllOrder()
+                if (selectedList.isNotEmpty()) onDismissRequest()
                 selectedList.size
             }
         )

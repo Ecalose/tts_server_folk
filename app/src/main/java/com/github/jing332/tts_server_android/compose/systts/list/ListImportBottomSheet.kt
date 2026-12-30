@@ -36,6 +36,7 @@ fun ListImportBottomSheet(onDismissRequest: () -> Unit) {
                         dbm.systemTtsV2.insert(tts)
                     }
 
+                if (list.isNotEmpty()) onDismissRequest()
                 list.size
             }
         )
