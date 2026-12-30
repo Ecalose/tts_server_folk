@@ -17,7 +17,6 @@ import com.github.jing332.tts_server_android.R
 import com.github.jing332.tts_server_android.conf.SystemTtsForwarderConfig
 import com.github.jing332.tts_server_android.help.LocalTtsEngineHelper
 import com.github.jing332.tts_server_android.service.forwarder.AbsForwarderService
-import com.github.jing332.deepseekproxy.proxy.ProxyServer
 import com.github.jing332.tts_server_android.service.systts.SystemTtsService
 import com.github.michaelbull.result.onFailure
 import kotlinx.coroutines.NonCancellable
@@ -65,20 +64,6 @@ class SysTtsForwarderService(
     }
 
     override fun startServer() {
-        // 共用 3331 端口：在启动转发器 Ktor 实例前，准备好混元太极中转配置。
-        // Cookie / 流式等凭证由 ProxyViewModel 实时同步到 ProxyServer，此处仅注入存储目录与触发鉴权刷新。
-        com.github.jing332.deepseekproxy.proxy.ProxyServer.prepare(
-            csrfkeyProvider = { "" },
-            doubaoCookieProvider = { emptyList() },
-            kimiCookieProvider = { emptyList() },
-            qwenCookieProvider = { emptyList() },
-            storageDir = cacheDir
-        )
-        // 转发器自动启动时，混元太极界面可能尚未打开，这里直接把 Cookie/配置同步到 ProxyServer，
-        // 确保不进入混元太极界面也能通过本地接口正常使用混元3/豆包/Kimi。
-        com.github.jing332.deepseekproxy.ProxyConfigSync.sync(this)
-        com.github.jing332.deepseekproxy.proxy.ProxyServer.isRunning = true
-
         mServer = SystemTtsForwardServer(port, object : SystemTtsForwardServer.Callback {
             override fun log(level: Int, message: String) {
                 sendLog(level, message)
@@ -136,12 +121,6 @@ class SysTtsForwarderService(
 
             override suspend fun engines(): List<Engine> =
                 getSysTtsEngines().map { Engine(name = it.name, it.label) }
-
-            // 共用 3331 端口：将混元太极（OpenAI 兼容中转）路由挂载到转发器 Ktor 实例
-            override fun installExtraRoutes(route: io.ktor.server.routing.Route) {
-                ProxyServer.installProxyRoutes(route)
-            }
-
 
         })
         mServer?.start(true,

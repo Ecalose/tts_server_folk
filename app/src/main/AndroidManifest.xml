@@ -267,12 +267,6 @@
             android:exported="false"
             android:foregroundServiceType="specialUse" />
 
-        <!-- 混元太极本地中转前台服务 -->
-        <service
-            android:name="com.github.jing332.deepseekproxy.ProxyService"
-            android:exported="false"
-            android:foregroundServiceType="dataSync" />
-
         <!-- JobScheduler 保活服务 -->
         <service
             android:name=".service.keepalive.KeepAliveJobService"

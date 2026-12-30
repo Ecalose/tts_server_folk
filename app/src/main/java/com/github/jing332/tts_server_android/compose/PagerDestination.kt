@@ -8,7 +8,6 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -25,7 +24,6 @@ sealed class PagerDestination(
             listOf(
                 SystemTts,
                 SystemTtsLog,
-                HunyuanTaiji,
                 SystemTtsForwarder,
                 Settings
             )
@@ -47,16 +45,7 @@ sealed class PagerDestination(
         )
     })
 
-    object HunyuanTaiji : PagerDestination(2, R.string.hunyuan_taiji, R.string.hunyuan_taiji, {
-        Icon(
-            modifier = Modifier.size(24.dp),
-            painter = painterResource(R.drawable.ic_taiji),
-            tint = Color.Unspecified,
-            contentDescription = null
-        )
-    })
-
-    object SystemTtsForwarder : PagerDestination(3, R.string.forwarder, R.string.forwarder, {
+    object SystemTtsForwarder : PagerDestination(2, R.string.forwarder, R.string.forwarder, {
         Icon(
             modifier = Modifier.size(24.dp),
             painter = painterResource(R.drawable.ic_app_notification),
@@ -64,7 +53,7 @@ sealed class PagerDestination(
         )
     })
 
-    object Settings : PagerDestination(4, R.string.settings, R.string.settings, {
+    object Settings : PagerDestination(3, R.string.settings, R.string.settings, {
         Icon(Icons.Default.Settings, contentDescription = null)
     })
 }

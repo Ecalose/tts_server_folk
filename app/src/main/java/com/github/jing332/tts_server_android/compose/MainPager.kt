@@ -36,7 +36,6 @@ import androidx.compose.ui.res.stringResource
 import com.github.jing332.compose.widgets.ControlBottomBarVisibility
 import com.github.jing332.compose.widgets.rememberA11TouchEnabled
 import com.github.jing332.tts_server_android.compose.forwarder.systts.SystemTtsForwarderScreen
-import com.github.jing332.tts_server_android.compose.hunyuantaiji.HunyuanTaijiScreen
 import com.github.jing332.tts_server_android.compose.settings.SettingsScreen
 import com.github.jing332.tts_server_android.compose.systts.MigrationTips
 import com.github.jing332.tts_server_android.compose.systts.TtsLogScreen
@@ -58,7 +57,9 @@ val LocalOverlayController =
 @Composable
 fun AnimatedContentScope.MainPager(sharedVM: SharedViewModel) {
     val pagerState =
-        rememberPagerState(initialPage = AppConfig.fragmentIndex.value) { PagerDestination.routes.size }
+        rememberPagerState(
+            initialPage = AppConfig.fragmentIndex.value.coerceIn(0, PagerDestination.routes.lastIndex)
+        ) { PagerDestination.routes.size }
     DisposableEffect(pagerState) {
         onDispose {
             AppConfig.fragmentIndex.value = pagerState.currentPage
@@ -146,7 +147,6 @@ fun AnimatedContentScope.MainPager(sharedVM: SharedViewModel) {
                     when (index) {
                         PagerDestination.SystemTts.index -> ListManagerScreen(sharedVM)
                         PagerDestination.SystemTtsLog.index -> TtsLogScreen()
-                        PagerDestination.HunyuanTaiji.index -> HunyuanTaijiScreen()
                         PagerDestination.Settings.index -> SettingsScreen()
                         PagerDestination.SystemTtsForwarder.index -> SystemTtsForwarderScreen()
                     }

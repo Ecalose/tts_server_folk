@@ -81,7 +81,6 @@
 -keepattributes RuntimeVisibleAnnotations,AnnotationDefault
 
 # 保留 app 模块中所有 @Serializable 数据类的类名与字段名（kotlinx.serialization 反射 JSON 字段必需）
--keep class com.github.jing332.deepseekproxy.** { *; }
 -keep class com.github.jing332.tts_server_android.**.proxy.** { *; }
 
 # 通用：保留所有被 @Serializable 标注的类的字段名（否则 JSON 反序列化会因字段重命名失败）

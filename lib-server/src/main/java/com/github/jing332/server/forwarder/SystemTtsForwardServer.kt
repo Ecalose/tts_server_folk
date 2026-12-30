@@ -26,7 +26,6 @@ import io.ktor.server.request.receive
 import io.ktor.server.request.uri
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondOutputStream
-import io.ktor.server.routing.Route
 import io.ktor.server.routing.RoutingContext
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
@@ -194,9 +193,6 @@ class SystemTtsForwardServer(val port: Int, val callback: Callback) : Server {
                         call.respond(LegadoUtils.getLegadoJson(api, name, engine, voice, pitch))
                     }
                 }
-
-                // 共用 3331 端口：挂载额外的路由（由调用方注入，如混元太极 / OpenAI 兼容中转）
-                callback.installExtraRoutes(this)
             }
         }
     }
@@ -215,7 +211,5 @@ class SystemTtsForwardServer(val port: Int, val callback: Callback) : Server {
         suspend fun tts(params: TtsParams): File?
         suspend fun voices(engine: String): List<Voice>
         suspend fun engines(): List<Engine>
-        /** 在转发器路由之上挂载额外路由（如混元太极）。默认空实现。 */
-        fun installExtraRoutes(route: Route) {}
     }
 }

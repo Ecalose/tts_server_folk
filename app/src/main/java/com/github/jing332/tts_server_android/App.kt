@@ -7,7 +7,6 @@ import android.content.Intent
 import android.os.Process 
 import com.github.jing332.compose.widgets.AsyncCircleImageSettings
 import com.github.jing332.database.entities.systts.SystemTtsV2
-import com.github.jing332.deepseekproxy.ProxyService
 import com.github.jing332.tts_server_android.conf.SystemTtsForwarderConfig
 import com.github.jing332.tts_server_android.constant.AppConst
 import com.github.jing332.tts_server_android.model.hanlp.HanlpManager
@@ -19,7 +18,6 @@ import coil3.annotation.DelicateCoilApi
 import coil3.request.crossfade
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.GlobalScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 // 👇 新增：NetConfig 配置所需的包
 import com.drake.net.NetConfig
@@ -80,14 +78,6 @@ class App : Application() {
 
             if (SystemTtsForwarderConfig.isAutoStart.value && !SysTtsForwarderService.isRunning) {
                 switchSysTtsForwarder()
-            }
-
-            // 混元太极：若上次为「已开启」状态，App 重启后自动按原状态恢复服务。
-            // 延迟 1 秒再启动，错开 App 启动早期的 Hanlp / 转发器 / 系统 TTS 等初始化，
-            // 降低资源竞争，避免与 TTS 引擎初始化同时进行。
-            if (ProxyService.isSavedRunning(this@App)) {
-                delay(1000)
-                ProxyService.startFromSaved(this@App)
             }
         }
     }
