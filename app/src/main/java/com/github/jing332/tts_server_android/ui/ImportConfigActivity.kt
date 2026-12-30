@@ -110,7 +110,14 @@ class ImportConfigActivity : ComposeActivity() {
                     intent.data = null
                     return
                 }
-
+                // 仅允许 https（及本机 127.0.0.1/localhost 调试地址），防止跨应用注入任意 URL
+                val isLocalDebug = url.startsWith("http://127.0.0.1") ||
+                        url.startsWith("http://localhost")
+                if (!url.startsWith("https://") && !isLocalDebug) {
+                    longToast(getString(R.string.invalid_url_msg, url))
+                    intent.data = null
+                    return
+                }
                 type.value = path
                 this.url.value = url
 

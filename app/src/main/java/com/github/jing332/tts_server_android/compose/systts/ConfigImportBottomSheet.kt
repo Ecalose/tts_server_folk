@@ -51,7 +51,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.drake.net.Net
-import com.drake.net.okhttp.trustSSLCertificate
 import com.drake.net.utils.withMain
 import com.github.jing332.common.utils.ClipboardUtils
 import com.github.jing332.common.utils.FileUtils.readAllText
@@ -92,9 +91,15 @@ fun ConfigImportBottomSheet(
     ): String {
         return when (src) {
             ImportSource.URL -> withContext(Dispatchers.IO) {
-                val resp: Response = Net.get(url.toString()) {
-                    setClient { trustSSLCertificate() }
-                }.execute()
+                // 仅允许 https（本机调试除外）；不使用 trustSSLCertificate，
+                // 强制严格证书校验，防止中间人篡改导入的配置（配置导入下游会执行 JS）
+                val target = (url ?: "").trim()
+                val isLocalDebug = target.startsWith("http://127.0.0.1") ||
+                        target.startsWith("http://localhost")
+                if (!target.startsWith("https://") && !isLocalDebug) {
+                    throw Exception("仅支持 https 链接: $target")
+                }
+                val resp: Response = Net.get(target).execute()
                 val str = resp.body?.string()
                 if (resp.isSuccessful && !str.isNullOrBlank()) {
                     return@withContext str
@@ -116,6 +121,19 @@ fun ConfigImportBottomSheet(
     var source by remember { mutableIntStateOf(0) }
     var path by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
+    var showUrlConfirm by remember { mutableStateOf(false) }
+
+    fun doImport() {
+        scope.launch {
+            runCatching {
+                val jsonStr =
+                    getConfig(src = source, url = url, uri = Uri.parse(path))
+                onImport(jsonStr.toJsonListString())
+            }.onFailure {
+                context.displayErrorDialog(it)
+            }
+        }
+    }
 
     ModalBottomSheet(onDismissRequest = onDismissRequest) {
         Column(
@@ -243,14 +261,10 @@ fun ConfigImportBottomSheet(
                 TextButton(
                     modifier = Modifier.align(Alignment.CenterEnd),
                     onClick = {
-                        scope.launch {
-                            runCatching {
-                                val jsonStr =
-                                    getConfig(src = source, url = url, uri = Uri.parse(path))
-                                onImport(jsonStr.toJsonListString())
-                            }.onFailure {
-                                context.displayErrorDialog(it)
-                            }
+                        if (source == ImportSource.URL && url.isNotBlank()) {
+                            showUrlConfirm = true
+                        } else {
+                            doImport()
                         }
                     }) {
                     Row {
@@ -258,6 +272,28 @@ fun ConfigImportBottomSheet(
                         Text(stringResource(id = R.string.import_config))
                     }
                 }
+            }
+
+            // 网络导入前二次确认（导入的配置包含 JS 脚本，会在应用内执行）
+            if (showUrlConfirm) {
+                AppDialog(
+                    onDismissRequest = { showUrlConfirm = false },
+                    title = { Text(stringResource(id = R.string.import_from_url)) },
+                    content = {
+                        Text(url)
+                    },
+                    buttons = {
+                        TextButton(onClick = { showUrlConfirm = false }) {
+                            Text(stringResource(id = R.string.cancel))
+                        }
+                        TextButton(onClick = {
+                            showUrlConfirm = false
+                            doImport()
+                        }) {
+                            Text(stringResource(id = R.string.confirm))
+                        }
+                    }
+                )
             }
         }
     }

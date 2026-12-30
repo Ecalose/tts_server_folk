@@ -204,8 +204,14 @@ class BackupRestoreViewModel(application: Application) : AndroidViewModel(applic
     }
 
     suspend fun downloadFromUrl(url: String): ByteArray = withIO {
+        val target = url.trim()
+        // 仅允许 https（本机调试除外）
+        val isLocalDebug = target.startsWith("http://127.0.0.1") ||
+                target.startsWith("http://localhost")
+        if (!target.startsWith("https://") && !isLocalDebug)
+            throw Exception("仅支持 https 链接: $target")
         val client = OkHttpClient()
-        val req = Request.Builder().url(url).build()
+        val req = Request.Builder().url(target).build()
         val resp = client.newCall(req).execute()
         if (!resp.isSuccessful) throw Exception("下载失败: HTTP ${resp.code}")
         resp.body?.bytes() ?: throw Exception("返回体为空")

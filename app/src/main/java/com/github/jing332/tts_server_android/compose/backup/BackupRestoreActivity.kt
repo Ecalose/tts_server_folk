@@ -48,6 +48,8 @@ class BackupRestoreActivity : ComposeActivity() {
                 var showRestoreMenu by remember { mutableStateOf(false) }
                 var showWebDavSettings by remember { mutableStateOf(false) }
                 var showUrlInputDialog by remember { mutableStateOf(false) }
+                // 网络恢复二次确认：确认弹窗中显示完整 URL
+                var urlConfirm by remember { mutableStateOf<String?>(null) }
                 var showWebDavListDialog by remember { mutableStateOf(false) }
                 var isLoading by remember { mutableStateOf(false) }
 
@@ -122,10 +124,28 @@ class BackupRestoreActivity : ComposeActivity() {
                             TextButton(onClick = {
                                 if (url.isBlank()) return@TextButton
                                 showUrlInputDialog = false
+                                urlConfirm = url.trim()
+                            }) { Text(stringResource(R.string.confirm)) }
+                        }
+                    )
+                }
+
+                // 二次确认后再下载（恢复备份 = 覆盖本地配置，且恢复的配置可能含 JS）
+                urlConfirm?.let { target ->
+                    AppDialog(
+                        onDismissRequest = { urlConfirm = null },
+                        title = { Text(stringResource(R.string.import_from_url)) },
+                        content = { Text(target) },
+                        buttons = {
+                            TextButton(onClick = { urlConfirm = null }) {
+                                Text(stringResource(R.string.cancel))
+                            }
+                            TextButton(onClick = {
+                                urlConfirm = null
                                 isLoading = true
                                 vm.viewModelScope.launch {
                                     runCatching {
-                                        val bytes = vm.downloadFromInput(url)
+                                        val bytes = vm.downloadFromInput(target)
                                         showFromFileRestoreDialog.value = bytes
                                     }.onFailure { displayErrorDialog(it) }
                                     isLoading = false
