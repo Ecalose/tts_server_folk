@@ -20,6 +20,24 @@ import kotlin.coroutines.coroutineContext
 object ZipUtils {
     const val TAG = "ZipUtils"
 
+    /**
+     * Zip-slip 防护：校验 entry 解压后的目标路径没有逃出 destFolder。
+     * 恶意构造的 zip（entry 名含 `../`）可直接在应用目录之外写文件，
+     * 配合备份恢复流程可覆盖 SharedPreferences。
+     */
+    @Throws(IOException::class)
+    private fun safeEntryFile(destFolder: File, entryName: String): File {
+        val target = File(destFolder, entryName)
+        val canonicalDest = destFolder.canonicalFile.absolutePath
+        val canonicalTarget = target.canonicalFile.absolutePath
+        if (canonicalTarget != canonicalDest &&
+            !canonicalTarget.startsWith(canonicalDest + File.separator)
+        ) {
+            throw IOException("非法的 zip entry 路径（目录穿越）: $entryName")
+        }
+        return target
+    }
+
     suspend fun zipFolder(sourceFolder: File, zipFile: File) {
         zipFile.delete()
         zipFile.parentFile?.mkdirs()
@@ -67,17 +85,15 @@ object ZipUtils {
         var entry: ZipEntry? = zis.nextEntry
         while (coroutineContext.isActive && entry != null) {
             val entryName = entry.name
-            val entryPath = destFolder.absolutePath + File.separator + entryName
+            val entryFile = safeEntryFile(destFolder, entryName)
 
             if (entry.isDirectory) {
-                val dir = File(entryPath)
-                dir.mkdirs()
+                entryFile.mkdirs()
             } else {
-                val file = File(entryPath)
-                file.parentFile?.mkdirs()
-                file.delete()
-                file.createNewFile()
-                val fos = FileOutputStream(entryPath)
+                entryFile.parentFile?.mkdirs()
+                entryFile.delete()
+                entryFile.createNewFile()
+                val fos = FileOutputStream(entryFile)
                 val bos = BufferedOutputStream(fos)
                 while (zis.read(buffer).also { bytesRead = it } != -1) {
                     bos.write(buffer, 0, bytesRead)
@@ -110,18 +126,17 @@ object ZipUtils {
             var entry: ZipEntry? = zis.nextEntry
             while (coroutineContext.isActive && entry != null) {
                 val entryName = entry.name
-                val entryPath = destFolder.absolutePath + File.separator + entryName
+                val entryFile = safeEntryFile(destFolder, entryName)
 
                 onProgress(totalBytesRead, entry)
                 Log.d(TAG, "unzipFile: $entryName")
                 if (entry.isDirectory) {
-                    File(entryPath).mkdirs()
+                    entryFile.mkdirs()
                 } else {
-                    val file = File(entryPath)
-                    file.parentFile?.mkdirs()
-                    file.delete()
-                    file.createNewFile()
-                    FileOutputStream(file).use { fos ->
+                    entryFile.parentFile?.mkdirs()
+                    entryFile.delete()
+                    entryFile.createNewFile()
+                    FileOutputStream(entryFile).use { fos ->
                         BufferedOutputStream(fos).use { bos ->
                             while (coroutineContext.isActive && zis.read(buffer)
                                     .also { bytesRead = it } != -1

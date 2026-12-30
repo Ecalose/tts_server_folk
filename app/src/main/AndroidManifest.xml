@@ -2,6 +2,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- 限制跨应用触发导入/备份恢复：仅本应用（同签名）可以拉起对应 Activity。
+         防止其他应用构造 zip/txt 注入配置（配置导入下游会执行 JS 脚本）
+         或覆盖 SharedPreferences。跨设备分享仍可用应用内 URL/剪贴板导入。 -->
+    <permission
+        android:name="com.github.jing332.tts_server_android.permission.EXTERNAL_IMPORT"
+        android:protectionLevel="signature" />
+
+    <uses-permission android:name="com.github.jing332.tts_server_android.permission.EXTERNAL_IMPORT" />
+
     <queries>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
@@ -61,7 +70,8 @@
         <activity
             android:name=".compose.backup.BackupRestoreActivity"
             android:exported="true"
-            android:label="@string/backup_restore">
+            android:label="@string/backup_restore"
+            android:permission="com.github.jing332.tts_server_android.permission.EXTERNAL_IMPORT">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
 
@@ -110,7 +120,8 @@
             android:name=".ui.ImportConfigActivity"
             android:exported="true"
             android:launchMode="singleTask"
-            android:taskAffinity="com.github.jing332.tts_server_android.import">
+            android:taskAffinity="com.github.jing332.tts_server_android.import"
+            android:permission="com.github.jing332.tts_server_android.permission.EXTERNAL_IMPORT">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
 
