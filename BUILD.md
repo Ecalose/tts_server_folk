@@ -123,11 +123,14 @@ tail -f _build_rel_log.txt
 
 ### 方式 D：GitHub Actions（CI 自动打包）
 
-通过仓库 Secrets 注入签名：
-- `ALIAS_NAME`、`ALIAS_PASSWORD`、`KEY_PASSWORD`、`KEY_STORE`（签名文件 Base64 内容）
-- 对签名文件无换行 Base64 编码：`openssl base64 < key.jks | tr -d '\r\n'`
+`.github/workflows/build.yml` 在 push main / PR / 手动触发时，矩阵构建 `app`(原版) 与 `dev`(共存版) 的 debug 包
+（无签名 secrets 时由 AGP 内置 debug keystore 签名，可直接安装）。
 
-详见 `release.yml` 工作流与上游博客说明。
+要额外产出**签名 release**，在仓库 Settings → Secrets 配置四项：
+- `KEY_STORE`：keystore 的 Base64 内容（`openssl base64 < key.jks | tr -d '\r\n'`）
+- `STORE_PASSWORD`、`KEY_ALIAS`、`KEY_PASSWORD`
+
+CI 使用 JDK 25（Gradle 9.9.4 可直接运行在 JDK 25 上）。
 
 ---
 

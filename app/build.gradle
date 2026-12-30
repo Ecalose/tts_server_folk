@@ -22,7 +22,7 @@ def gitCommits = 1509
 
 android {
     compileSdk libs.versions.compileSdk.get().toInteger()
-    namespace 'com.github.jing332.tts_server_android'
+    namespace = 'com.github.jing332.tts_server_android'
 
     defaultConfig {
         applicationId 'com.github.jing332.tts_server_android'
@@ -67,8 +67,8 @@ android {
     }
 
     lint {
-        checkReleaseBuilds false
-        checkDependencies  true
+        checkReleaseBuilds = false
+        checkDependencies = true
     }
 
     // 签名：从 local.properties 读取，兼容两套键名
@@ -95,13 +95,13 @@ android {
 
     buildTypes {
         release {
-            if (hasReleaseSigning) signingConfig signingConfigs.release
+            if (hasReleaseSigning) signingConfig = signingConfigs.release
             minifyEnabled true
-            shrinkResources true
+            shrinkResources = true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
         debug {
-            if (hasReleaseSigning) signingConfig signingConfigs.release
+            if (hasReleaseSigning) signingConfig = signingConfigs.release
             applicationIdSuffix ".debug"
             versionNameSuffix "_debug"
         }
@@ -137,7 +137,7 @@ android {
     }
 
     compileOptions {
-        coreLibraryDesugaringEnabled true
+        coreLibraryDesugaringEnabled = true
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
@@ -150,9 +150,9 @@ android {
     }
 
     buildFeatures {
-        viewBinding true
-        buildConfig true
-        compose true
+        viewBinding = true
+        buildConfig = true
+        compose = true
     }
 
 }

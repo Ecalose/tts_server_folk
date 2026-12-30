@@ -487,12 +487,12 @@ git push origin master
 
 ## ⚙️ 关键依赖版本
 
-- **Gradle:** 8.10.2
-- **Kotlin:** 2.1.10
-- **Android SDK:** API 35
+- **Gradle:** 9.9.4
+- **Kotlin:** 2.5.0
+- **Android SDK:** API 36
 - **Build Tools:** 35.0.0
-- **Java:** OpenJDK 17
-- **Compile SDK:** 35
+- **Java:** OpenJDK 25
+- **Compile SDK:** 36
 - **Min SDK:** 21
 - **Target SDK:** 35
 

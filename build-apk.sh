@@ -31,7 +31,7 @@ echo "======================================================================"
 
 # ---------------------------------------------------------------------------
 # 1. 准备 JDK
-#    项目 jvmToolchain(17)，这里准备 JDK 作为 Gradle 运行环境；toolchain 自动匹配 17/21
+#    项目 jvmToolchain(25)，这里准备 JDK 25 作为 Gradle / 编译运行环境
 # ---------------------------------------------------------------------------
 ensure_jdk() {
   if [ -n "$JAVA_HOME" ] && [ -x "$JAVA_HOME/bin/java" ]; then
@@ -39,7 +39,9 @@ ensure_jdk() {
     return
   fi
   # 常见已装 JDK
-  for d in /usr/lib/jvm/java-21-openjdk-amd64 \
+  for d in /usr/lib/jvm/java-25-openjdk-amd64 \
+           /usr/lib/jvm/java-25-openjdk \
+           /usr/lib/jvm/java-21-openjdk-amd64 \
            /usr/lib/jvm/java-17-openjdk-amd64 \
            /usr/lib/jvm/java-17-openjdk \
            /opt/jdk17; do

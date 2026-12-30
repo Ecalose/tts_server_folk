@@ -1,8 +1,7 @@
 ![MIT](https://img.shields.io/badge/license-MIT-green)
 [![Crowdin](https://img.shields.io/badge/Localization-Crowdin-blueviolet?logo=Crowdin)](https://crowdin.com/project/tts-server)
 
-[![CI](https://github.com/jing332/tts-server-android/actions/workflows/release.yml/badge.svg)](https://github.com/jing332/tts-server-android/actions/workflows/release.yml)
-[![CI](https://github.com/jing332/tts-server-android/actions/workflows/test.yml/badge.svg)](https://github.com/jing332/tts-server-android/actions/workflows/test.yml)
+[![CI](https://github.com/Ecalose/tts_server_folk/actions/workflows/build.yml/badge.svg)](https://github.com/Ecalose/tts_server_folk/actions/workflows/build.yml)
 
 ![GitHub release](https://img.shields.io/github/downloads/jing332/tts-server-android/total)
 ![GitHub release (latest by date)](https://img.shields.io/github/downloads/jing332/tts-server-android/latest/total)

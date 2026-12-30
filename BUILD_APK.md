@@ -6,9 +6,9 @@
 
 | 依赖 | 版本 | 说明 |
 |------|------|------|
-| JDK | 17（或更高） | 项目 `jvmToolchain(17)` 需要，运行 Gradle 用 JDK 17/21 均可 |
-| Android SDK | platform-35、build-tools 34.0.0、platform-tools | compileSdk=35 |
-| Gradle | 8.10.2（wrapper 自动下载） | 已内置在 `gradle/wrapper/` |
+| JDK | 25 | 项目 `jvmToolchain(25)`；Gradle 9.9.4 直接运行在 JDK 25 上 |
+| Android SDK | platform-36、build-tools 35.0.0、platform-tools | compileSdk=36 |
+| Gradle | 9.9.4（wrapper 自动下载） | 已内置在 `gradle/wrapper/` |
 
 ## 二、一键打包（推荐）
 
@@ -23,11 +23,13 @@ bash build-apk.sh
 ```
 
 脚本会：
-1. 检测 JDK 17，缺失则从清华镜像自动下载
-2. 检测 Android SDK，缺失则自动下载 cmdline-tools + platform-tools + platform-35 + build-tools
+1. 检测 JDK 25（`JAVA_HOME` 或常见 `/usr/lib/jvm` 路径）
+2. 检测 Android SDK，缺失则自动下载 cmdline-tools + platform-tools + platform-36 + build-tools
 3. 生成 `local.properties`（指向 SDK）
 4. 执行 `./gradlew :app:assembleAppRelease`
 5. 打包完成后打印 APK 路径
+
+> 注：该脚本原为作者 CNB 云环境编写（会找 `依赖/` 目录里的离线安装包，本仓库已删除该目录），无离线包时走在线下载分支。
 
 ## 三、手动打包
 
@@ -64,16 +66,16 @@ app/build/outputs/apk/app/release/TTS-Server-*.apk
 
 ## 四、依赖缺失时怎么处理
 
-项目依赖（AndroidX、Ktor、Kotlin 等）由 Gradle 自动下载，**国内镜像已配置在 `settings.gradle`**（阿里云 + 腾讯云 + JitPack），克隆后直接构建即可，无需手动下载依赖。
+项目依赖（AndroidX、Ktor、Kotlin 等）由 Gradle 自动下载，`settings.gradle` 中已配置 google() / mavenCentral() / JitPack 官方仓库（优先），阿里云镜像兜底，克隆后直接构建即可。
 
 如果下载依赖时遇到问题：
 
 | 现象 | 处理方法 |
 |------|----------|
-| 依赖下载很慢 | 确认 `settings.gradle` 中的国内镜像配置存在（阿里云/腾讯云） |
-| 某个库找不到（如 aboutlibraries） | 已在 `settings.gradle` 加入腾讯云 maven-public 补充仓库 |
-| Gradle wrapper 下载慢 | `gradle-wrapper.properties` 已指向腾讯云 Gradle 镜像 |
-| JDK toolchain(17) 找不到 | 安装 JDK17，或在 `gradle.properties` 配置 `org.gradle.java.installations.paths` |
+| 依赖下载很慢 | 确认 `settings.gradle` 中有阿里云镜像兜底配置 |
+| 某个库找不到（如 aboutlibraries） | 官方仓库已在列表中，确认网络可达 |
+| Gradle wrapper 下载慢 | 可把 `gradle-wrapper.properties` 的 `distributionUrl` 改成国内镜像 |
+| JDK toolchain(25) 找不到 | 安装 JDK 25，或在 `gradle.properties` 配置 `org.gradle.java.installations.paths` |
 
 ### 手动下载缺失组件（备选）
 如果脚本自动下载失败，可手动执行：
@@ -81,7 +83,7 @@ app/build/outputs/apk/app/release/TTS-Server-*.apk
 # 下载 cmdline-tools
 curl -fSL -o clt.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
 # 安装组件
-sdkmanager "platform-tools" "platforms;android-35" "build-tools;34.0.0"
+sdkmanager "platform-tools" "platforms;android-36" "build-tools;35.0.0"
 ```
 
 ## 五、签名说明
