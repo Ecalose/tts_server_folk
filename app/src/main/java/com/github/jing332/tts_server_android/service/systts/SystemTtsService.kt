@@ -56,6 +56,7 @@ import com.github.jing332.tts.synthesizer.event.ErrorEvent
 import com.github.jing332.tts.synthesizer.event.Event
 import com.github.jing332.tts.synthesizer.event.IEventDispatcher
 import com.github.jing332.tts.synthesizer.event.NormalEvent
+import com.github.jing332.tts_server_android.App
 import com.github.jing332.tts_server_android.R
 import com.github.jing332.tts_server_android.compose.MainActivity
 import com.github.jing332.tts_server_android.conf.SysTtsConfig
@@ -73,8 +74,10 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -103,6 +106,9 @@ class SystemTtsService : TextToSpeechService(), IEventDispatcher {
 
         const val DEFAULT_VOICE_NAME = "DEFAULT_默认"
         const val PARAM_BGM_ENABLED = "bgm_enabled"
+
+        /** 唤醒锁单次持有时长：20 分钟。原先两处分别是 2 分钟 / 20 分钟，这里统一。 */
+        const val WAKE_LOCK_TIMEOUT_MS = 20 * 60 * 1000L
 
         /**
          * 更新配置
@@ -140,7 +146,7 @@ class SystemTtsService : TextToSpeechService(), IEventDispatcher {
     override fun onCreate() {
         super.onCreate()
         updateNotification(getString(R.string.systts_service), "")
-        mScope = CoroutineScope(Dispatchers.IO)
+        mScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
         registerGlobalReceiver(
             listOf(ACTION_NOTIFY_KILL_PROCESS, ACTION_NOTIFY_CANCEL), mNotificationReceiver
@@ -159,7 +165,7 @@ class SystemTtsService : TextToSpeechService(), IEventDispatcher {
                 "tts-server:wake_lock"
             )
 
-        mWakeLock?.acquire(60 * 20 * 100)
+        mWakeLock?.acquire(WAKE_LOCK_TIMEOUT_MS)
         mWifiLock.acquire()
 
 
@@ -206,11 +212,12 @@ class SystemTtsService : TextToSpeechService(), IEventDispatcher {
         logger.debug { "service destroy" }
         super.onDestroy()
 
-        mScope.launch(Dispatchers.Main) {
-            mTtsManager?.destroy()
-            mTtsManager = null
-            logger.debug { "destoryed" }
-        }
+        // destroy() 是 suspend，不能阻塞在 onDestroy 里；
+        // 先用服务作用域取消所有在跑的任务，再交给应用级作用域异步释放资源。
+        val manager = mTtsManager
+        mTtsManager = null
+        mScope.cancel()
+        App.appScope.launch { runCatching { manager?.destroy() } }
         unregisterReceiver(mNotificationReceiver)
         AppConst.localBroadcast.unregisterReceiver(mLocalReceiver)
 
@@ -472,7 +479,7 @@ class SystemTtsService : TextToSpeechService(), IEventDispatcher {
 
     private fun reNewWakeLock() {
         if (mWakeLock != null && mWakeLock?.isHeld == false) {
-            mWakeLock?.acquire(60 * 20 * 1000)
+            mWakeLock?.acquire(WAKE_LOCK_TIMEOUT_MS)
         }
     }
 
