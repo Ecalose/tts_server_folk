@@ -76,7 +76,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -435,7 +434,6 @@ class SystemTtsService : TextToSpeechService(), IEventDispatcher {
 
             is SynthesisError.TextHandle -> {
                 callback.error(TextToSpeech.ERROR_SYNTHESIS)
-                awaitCancellation()
             }
 
             is SynthesisError.PresetMissing -> {
