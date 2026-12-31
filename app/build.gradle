@@ -17,7 +17,15 @@ static def releaseTime() {
 }
 
 def version = "1.26.062507"
-def gitCommits = 1509
+
+// 版本号自动跟 commit 走（替代原来硬编码的 gitCommits = 1509）：
+//  - versionCode = 1500 + commit 数：仓库重建后真实 commit 数只有 50+，直接用它当 versionCode 会比
+//    历史 pre-release 的 1509 小（装不上，会被判降级）；加 1500 基数保证 > 1509 且随提交单调递增
+//  - versionName = 1.26.062507.<commit 数>
+// 用 providers.exec 读 git，配置缓存能正确追踪该输入（新提交会使 configuration cache 失效并重算）
+def gitCommitCount = providers.exec {
+    commandLine "git", "rev-list", "--count", "HEAD"
+}.standardOutput.asText.get().trim().toInteger()
 
 android {
     compileSdk libs.versions.compileSdk.get().toInteger()
@@ -27,8 +35,8 @@ android {
         applicationId 'com.github.jing332.tts_server_android'
         minSdk libs.versions.minSdk.get().toInteger()
         targetSdk libs.versions.targetSdk.get().toInteger()
-        versionCode gitCommits
-        versionName version
+        versionCode 1500 + gitCommitCount
+        versionName "${version}.${gitCommitCount}"
 
         ksp {
             arg("room.schemaLocation", "$projectDir/schemas".toString())
