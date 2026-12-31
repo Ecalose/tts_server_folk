@@ -16,7 +16,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.github.jing332.database.entities.systts.SystemTtsV2
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -34,14 +34,16 @@ fun QuickEditBottomSheet(
     val scope = rememberCoroutineScope()
 
     ModalBottomSheet(onDismissRequest = {
-        val ret = runBlocking {
+        scope.launch {
+            var ok = true
             for (callback in callbacks) {
-                if (!callback.onSave()) return@runBlocking false
+                if (!callback.onSave()) {
+                    ok = false
+                    break
+                }
             }
-            true
+            if (ok) onDismissRequest()
         }
-
-        if (ret) onDismissRequest()
     }) {
         Column(
             Modifier
