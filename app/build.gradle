@@ -67,8 +67,12 @@ android {
     }
 
     lint {
+        // 之前 false：CI 从来没跑过 lint，清单/权限/nullness 问题无人拦。
+        // 存量问题未清完前先只报告不阻断，清完再把 abortOnError 改回 true。
+        // release 构建不跑 lint（交给 CI 的 quality job），避免拖慢 assembleRelease。
         checkReleaseBuilds = false
-        checkDependencies = true
+        checkDependencies = false   // 只扫本模块，避免把三方库的噪音和构建时间带进来
+        abortOnError = false
     }
 
     // 签名：从 local.properties 读取，兼容两套键名
