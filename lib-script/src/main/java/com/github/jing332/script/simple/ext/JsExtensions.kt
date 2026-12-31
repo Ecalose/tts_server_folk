@@ -55,8 +55,9 @@ open class JsExtensions(open val context: Context, open val engineId: String = "
      */
     @ScriptInterface
     fun getFile(path: String): File {
-        // 缓存路径：/storage/emulated/0/Download/chajian
-        val cachePath = File("/storage/emulated/0/Download/chajian", engineId).absolutePath
+        // 插件文件根目录：应用专属外部目录 <externalFilesDir>/chajian/<engineId>（免存储权限）。
+        // 原为 /storage/emulated/0/Download/chajian/<engineId>，Android 11+ 没有 MANAGE_EXTERNAL_STORAGE 会 EACCES。
+        val cachePath = File(scriptBaseDir(context), engineId).absolutePath
 
         if (!FileUtils.exists(cachePath)) File(cachePath).mkdirs()
         val aPath = if (path.startsWith(File.separator)) {
@@ -129,4 +130,11 @@ open class JsExtensions(open val context: Context, open val engineId: String = "
 
     @ScriptInterface
     fun randomUUID(): String = UUID.randomUUID().toString()
+
+    companion object {
+        /** 插件脚本文件根目录（应用专属外部目录，免存储权限）；外部存储不可用时退回内部 filesDir。 */
+        @JvmStatic
+        fun scriptBaseDir(context: Context): File =
+            context.getExternalFilesDir("chajian") ?: File(context.filesDir, "chajian")
+    }
 }

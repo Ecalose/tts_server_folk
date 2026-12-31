@@ -8,7 +8,7 @@ import com.github.jing332.script.withRhinoContext
 class CompatScriptRuntime(val ttsrv: JsExtensions) :
     RhinoScriptRuntime(
         environment = Environment(
-            "/storage/emulated/0/Download/chajian",
+            JsExtensions.scriptBaseDir(ttsrv.context).absolutePath,
             ttsrv.engineId
         )
     ) {
