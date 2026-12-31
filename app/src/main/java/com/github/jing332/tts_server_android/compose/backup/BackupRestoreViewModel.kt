@@ -246,7 +246,7 @@ class BackupRestoreViewModel(application: Application) : AndroidViewModel(applic
      * @param input 用户输入
      * @return 备份文件的下载URL
      */
-    private suspend fun resolveBackupUrl(input: String): String = withIO {
+    suspend fun resolveBackupUrl(input: String): String = withIO {
         // 如果输入长度是1且是数字，尝试从 huifu.json 获取
         if (input.length == 1 && input[0] in '0'..'9') {
             try {
