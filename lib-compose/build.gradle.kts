@@ -2,7 +2,6 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.android.library)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.compose.compiler)
 }
 
@@ -55,14 +54,14 @@ dependencies {
     val composeBom = platform(libs.compose.bom)
 //    def composeBom = platform("dev.chrisbanes.compose:compose-bom:2024.01.00-alpha01")
     api(composeBom)
-    androidTestApi(composeBom)
+    androidTestImplementation(composeBom)
     api(libs.bundles.compose)
     api(libs.bundles.compose.floatingx)
     api(libs.bundles.compose.material3)
     api(libs.webkit)
     api(libs.localbroadcast)
 
-    androidTestApi("androidx.compose.ui:ui-test-junit4")
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     debugApi("androidx.compose.ui:ui-test-manifest")
     api("androidx.compose.ui:ui-tooling-preview")
     debugApi("androidx.compose.ui:ui-tooling")
