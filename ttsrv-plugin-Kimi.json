@@ -156,7 +156,7 @@ var PluginJS = {
             logger.i("响应长度: " + respBytes.length + " bytes")
             
             if (responseCode < 200 || responseCode >= 300) {
-                logger.e("请求失败: " + respText.substring(0, 500))
+                logger.e("请求失败: " + respText.substring(0, Math.min(500, respText.length)))
                 if(callback2 && callback2.error) callback2.error("HTTP " + responseCode);
                 return
             }
@@ -231,7 +231,7 @@ var PluginJS = {
             if (!audioUrl) {
                 if (!chatId || !messageId) {
                     logger.e("未能提取 chatId 或 messageId")
-                    logger.e("响应预览: " + respText.substring(0, 500))
+                    logger.e("响应预览: " + respText.substring(0, Math.min(500, respText.length)))
                     if(callback2 && callback2.error) callback2.error("Kimi API 响应异常");
                     return
                 }
