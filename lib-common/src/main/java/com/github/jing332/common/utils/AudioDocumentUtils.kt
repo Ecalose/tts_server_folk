@@ -18,37 +18,65 @@ import android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE
  */
 object AudioDocumentUtils {
 
+    /** 无 MIME 或 MIME 不准确（部分 provider 返回 application/octet-stream）时按扩展名兜底。 */
+    private val AUDIO_EXTS = setOf(
+        "mp3", "wav", "flac", "m4a", "aac", "ogg", "oga", "opus", "wma", "amr", "ape", "mka", "mid", "midi"
+    )
+
+    /** 递归深度上限，防止异常 provider 造成的无限目录环。 */
+    private const val MAX_DEPTH = 8
+
     /**
-     * 列出 tree（文件夹）SAF URI 下的一级音频文档。
-     * @return (uri, displayName) 列表；查询失败返回空列表
+     * 列出 tree（文件夹）SAF URI 下的音频文档（**递归**子文件夹，与旧的
+     * FileUtils.getAllFilesInFolder 行为一致）。
+     * @return (uri, displayName) 列表；查询失败返回已收集到的部分
      */
     fun Context.listAudioDocuments(treeUri: Uri): List<Pair<Uri, String>> {
         val result = mutableListOf<Pair<Uri, String>>()
-        try {
-            val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(
-                treeUri,
-                DocumentsContract.getTreeDocumentId(treeUri),
-            )
-            val projection = arrayOf(COLUMN_DOCUMENT_ID, COLUMN_MIME_TYPE, COLUMN_DISPLAY_NAME)
-            val cursor = contentResolver.query(childrenUri, projection, null, null, null)
-                ?: return result
-            cursor.use {
-                val docIdx = it.getColumnIndexOrThrow(COLUMN_DOCUMENT_ID)
-                val mimeIdx = it.getColumnIndexOrThrow(COLUMN_MIME_TYPE)
-                val nameIdx = it.getColumnIndexOrThrow(COLUMN_DISPLAY_NAME)
-                while (it.moveToNext()) {
-                    val mime = it.getString(mimeIdx)
-                    if (mime != null && mime.startsWith("audio")) {
-                        val docId = it.getString(docIdx)
-                        result.add(
-                            DocumentsContract.buildDocumentUriUsingTree(treeUri, docId) to
-                                it.getString(nameIdx)
-                        )
+        val visited = mutableSetOf<String>()
+        val projection = arrayOf(COLUMN_DOCUMENT_ID, COLUMN_MIME_TYPE, COLUMN_DISPLAY_NAME)
+
+        fun walk(dirDocId: String, depth: Int) {
+            if (depth > MAX_DEPTH || !visited.add(dirDocId)) return
+            val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, dirDocId)
+            // 先把这一层读完再递归，避免持有外层 cursor 的同时再查子目录
+            val docs = mutableListOf<Triple<String, String?, String?>>()
+            try {
+                val cursor = contentResolver.query(childrenUri, projection, null, null, null) ?: return
+                cursor.use {
+                    val docIdx = it.getColumnIndexOrThrow(COLUMN_DOCUMENT_ID)
+                    val mimeIdx = it.getColumnIndexOrThrow(COLUMN_MIME_TYPE)
+                    val nameIdx = it.getColumnIndexOrThrow(COLUMN_DISPLAY_NAME)
+                    while (it.moveToNext()) {
+                        val docId = it.getString(docIdx) ?: continue
+                        docs.add(Triple(docId, it.getString(mimeIdx), it.getString(nameIdx)))
                     }
                 }
+            } catch (e: Exception) {
+                // 查询失败（持久授权被撤销等）：当作无可用音频，不中断播放流程
+                return
             }
+
+            for ((docId, mime, name) in docs) {
+                if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
+                    walk(docId, depth + 1)
+                    continue
+                }
+                val ext = name?.substringAfterLast('.', "")?.lowercase().orEmpty()
+                val isAudio = (mime != null && mime.startsWith("audio")) || ext in AUDIO_EXTS
+                if (isAudio) {
+                    result.add(
+                        DocumentsContract.buildDocumentUriUsingTree(treeUri, docId) to
+                            (name ?: docId)
+                    )
+                }
+            }
+        }
+
+        try {
+            walk(DocumentsContract.getTreeDocumentId(treeUri), 0)
         } catch (e: Exception) {
-            // 查询失败（持久授权被撤销等）：当作无可用音频，不中断播放流程
+            // 非 tree URI 等：返回已收集内容
         }
         return result
     }
