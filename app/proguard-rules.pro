@@ -11,15 +11,13 @@
 # 保留 Parcelable 实现类
 -keep class * implements android.os.Parcelable { *; }
 
-# 保留泛型签名（Gson 必需）
--keepattributes Signature
+# 保留泛型签名（Gson 必需）已由第 2 行 Signature 覆盖
 -keepattributes *Annotation*
 
 # Logger
 -keepclassmembers class ch.qos.logback.classic.pattern.* { <init>(); }
 -keep class ch.qos.logback.** { *; }
 -keep class org.slf4j.impl.** { *; }
--keepattributes *Annotation*
 -dontwarn ch.qos.logback.core.net.*
 
 -keep class cn.hutool.crypto.** { *; }
