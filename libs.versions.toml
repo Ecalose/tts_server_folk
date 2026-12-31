@@ -13,8 +13,8 @@ kotlin = "2.5.0"
 ksp = "2.3.16"
 about = "10.9.2"
 
-coroutines = "1.10.1"
-serializationJson = "1.7.3"
+coroutines = "1.11.0"
+serializationJson = "1.13.0"
 material3 = "1.4.0-alpha09"
 
 webkit = "1.12.1"
