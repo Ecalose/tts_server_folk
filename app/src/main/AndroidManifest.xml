@@ -61,11 +61,11 @@
             android:label="@string/replace_rule_manager" />
         <activity
             android:name=".compose.systts.directlink.LinkUploadRuleActivity"
-            android:exported="true"
+            android:exported="false"
             android:label="@string/direct_link_settings" />
         <activity
             android:name=".ui.AppHelpDocumentActivity"
-            android:exported="true" />
+            android:exported="false" />
         <activity
             android:name=".compose.backup.BackupRestoreActivity"
             android:exported="true"
@@ -205,7 +205,7 @@
 
         <activity
             android:name=".compose.DebugSystemTtsActivity"
-            android:exported="true"
+            android:exported="false"
             android:label="@string/debug"
             android:taskAffinity="debug.tts" />
 
