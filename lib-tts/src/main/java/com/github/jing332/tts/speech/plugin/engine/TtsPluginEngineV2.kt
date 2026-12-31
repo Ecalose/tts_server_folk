@@ -13,6 +13,7 @@ import com.github.jing332.script.runtime.console.Console
 import com.github.jing332.script.simple.CompatScriptRuntime
 import com.github.jing332.script.source.toScriptSource
 import com.github.jing332.tts.speech.EmptyInputStream
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -166,6 +167,13 @@ open class TtsPluginEngineV2(val context: Context, var plugin: Plugin) {
 
     private val mMutex by lazy { Mutex() }
 
+    /**
+     * 上一次调用超时/被取消后置位：后台脚本线程可能仍在 Rhino 里跑（解释器不响应中断），
+     * 该引擎实例不能再被复用，否则新旧两次调用会并发进入同一个 ScriptableObject。
+     */
+    @Volatile
+    private var abandoned = false
+
     private suspend fun getAudioV2Internal(request: Map<String, Any>, timeoutMs: Long): InputStream {
         val callback = AudioCallback()
         return ByteArrayInputStream(runWithTimeout(timeoutMs) {
@@ -187,23 +195,32 @@ open class TtsPluginEngineV2(val context: Context, var plugin: Plugin) {
             "rate" to r, "volume" to v, "pitch" to p
         )
 
-        return mMutex.withLock {
-            // 插件已明确只提供 getAudioV2 时，跳过必然失败的 getAudio 调用。
-            if (!hasFunction(FUNC_GET_AUDIO) && hasFunction(FUNC_GET_AUDIO_V2)) {
-                return@withLock getAudioV2Internal(v2Request, timeoutMs)
-            }
+        return try {
+            mMutex.withLock {
+                if (abandoned)
+                    throw IllegalStateException("Plugin engine abandoned after timeout: ${plugin.pluginId}")
 
-            val result = try {
-                runWithTimeout(timeoutMs) {
-                    engine.invokeMethod(pluginJsObj, FUNC_GET_AUDIO, text, locale, voice, r, v, p)
+                // 插件已明确只提供 getAudioV2 时，跳过必然失败的 getAudio 调用。
+                if (!hasFunction(FUNC_GET_AUDIO) && hasFunction(FUNC_GET_AUDIO_V2)) {
+                    return@withLock getAudioV2Internal(v2Request, timeoutMs)
                 }
-            } catch (_: NoSuchMethodException) {
-                return@withLock getAudioV2Internal(v2Request, timeoutMs)
+
+                val result = try {
+                    runWithTimeout(timeoutMs) {
+                        engine.invokeMethod(pluginJsObj, FUNC_GET_AUDIO, text, locale, voice, r, v, p)
+                    }
+                } catch (_: NoSuchMethodException) {
+                    return@withLock getAudioV2Internal(v2Request, timeoutMs)
+                }
+                val audioStream = runWithTimeout(timeoutMs) {
+                    handleAudioResult(result, timeoutMs)
+                }
+                return@withLock audioStream ?: throw RuntimeException("Synthesis Result is Empty")
             }
-            val audioStream = runWithTimeout(timeoutMs) {
-                handleAudioResult(result, timeoutMs)
-            }
-            return@withLock audioStream ?: throw RuntimeException("Synthesis Result is Empty")
+        } catch (e: CancellationException) {
+            // 超时/取消：标记弃用，交由上层（PluginTtsProvider）从缓存移除后重建
+            abandoned = true
+            throw e
         }
     }
 }
