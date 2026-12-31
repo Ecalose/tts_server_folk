@@ -49,8 +49,11 @@ open class PluginTtsProvider(
             // 超时或协程取消：仅重置状态，不执行可能阻塞的 onDestroy
             // onDestroy 内部的 onStop 会同步调用脚本（Rhino invokeMethod），可能永久阻塞，
             // 导致外层 withTimeout 的取消信号无法生效、retry() 永远无法触发。
-            // 引擎清理由上层 retry() 中的 removeEngine 异步处理。
+            // 这里把引擎从缓存摘掉并置空，保证重试时一定重建新实例——
+            // 旧实例的脚本线程可能仍在运行（Rhino 不响应中断），复用会并发进入同一个脚本上下文。
             state = EngineState.Uninitialized()
+            TtsPluginEngineManager.remove(plugin.pluginId)
+            mEngine = null
             throw e
         } catch (e: Exception) {
             // 发生网络或其他异常时，重置引擎状态并强制销毁
