@@ -111,13 +111,15 @@ class TtsLogViewModel : ViewModel() {
 
 
     private fun toLogEntry(line: String): LogEntry {
-        return line.split(" | ").let {
-            val time = it[0]
-            val level = it[1]
-            val msg = it[2]
+        // 只切前两个分隔符：日志正文本身可能含 " | "（朗读文本来自小说），不能被截断
+        val parts = line.split(" | ", limit = 3)
+        return if (parts.size == 3) {
             LogEntry(
-                level = level.toLogLevel(), time = time, message = msg
+                level = parts[1].toLogLevel(), time = parts[0], message = parts[2]
             )
+        } else {
+            // 旧格式/残缺行：整行当消息保留，不要静默丢行
+            LogEntry(level = LogLevel.INFO, time = "", message = line)
         }
     }
 
