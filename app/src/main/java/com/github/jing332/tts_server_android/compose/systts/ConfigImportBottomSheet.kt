@@ -50,9 +50,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import com.drake.net.Net
 import com.drake.net.utils.withMain
 import com.github.jing332.common.utils.ClipboardUtils
+import com.github.jing332.common.utils.HttpClients
 import com.github.jing332.common.utils.FileUtils.readAllText
 import com.github.jing332.common.utils.longToast
 import com.github.jing332.common.utils.toJsonListString
@@ -62,6 +62,7 @@ import com.github.jing332.tts_server_android.ui.view.AppDialogs.displayErrorDial
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.Request
 import okhttp3.Response
 
 class ImportSource {
@@ -99,8 +100,10 @@ fun ConfigImportBottomSheet(
                 if (!target.startsWith("https://") && !isLocalDebug) {
                     throw Exception("仅支持 https 链接: $target")
                 }
-                val resp: Response = Net.get(target).execute()
-                val str = resp.body?.string()
+                // NetConfig 全局超时是 300s：导入失败会静默等 5 分钟，这里给明确的短超时
+                val client = HttpClients.withTimeout(15_000, 30_000)
+                val resp: Response = client.newCall(Request.Builder().url(target).build()).execute()
+                val str = resp.use { it.body?.string() }
                 if (resp.isSuccessful && !str.isNullOrBlank()) {
                     return@withContext str
                 } else {
