@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import com.drake.net.utils.withIO
 import com.github.jing332.common.utils.FileUtils
+import com.github.jing332.common.utils.HttpClients
 import com.github.jing332.common.utils.ZipUtils
 import com.github.jing332.database.dbm
 import com.github.jing332.database.entities.SpeechRule
@@ -18,7 +19,6 @@ import com.thegrizzlylabs.sardineandroid.impl.OkHttpSardine
 // 修正：根据 library 常见路径去掉 .model 
 import com.thegrizzlylabs.sardineandroid.DavResource 
 import kotlinx.serialization.encodeToString
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -210,11 +210,12 @@ class BackupRestoreViewModel(application: Application) : AndroidViewModel(applic
                 target.startsWith("http://localhost")
         if (!target.startsWith("https://") && !isLocalDebug)
             throw Exception("仅支持 https 链接: $target")
-        val client = OkHttpClient()
+        val client = HttpClients.withTimeout(20_000, 120_000)   // 备份 zip 可能几十 MB，读超时给 2 分钟
         val req = Request.Builder().url(target).build()
-        val resp = client.newCall(req).execute()
-        if (!resp.isSuccessful) throw Exception("下载失败: HTTP ${resp.code}")
-        resp.body?.bytes() ?: throw Exception("返回体为空")
+        client.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) throw Exception("下载失败: HTTP ${resp.code}")
+            resp.body?.bytes() ?: throw Exception("返回体为空")
+        }
     }
 
     // 数字映射的默认URL（当 huifu.json 中没有对应key时使用）
@@ -249,18 +250,15 @@ class BackupRestoreViewModel(application: Application) : AndroidViewModel(applic
         // 如果输入长度是1且是数字，尝试从 huifu.json 获取
         if (input.length == 1 && input[0] in '0'..'9') {
             try {
-                val client = OkHttpClient()
+                val client = HttpClients.withTimeout(10_000, 15_000)
                 val req = Request.Builder().url(huifuJsonUrl).build()
-                val resp = client.newCall(req).execute()
-                if (resp.isSuccessful) {
-                    val jsonStr = resp.body?.string()
-                    resp.close()
-                    if (!jsonStr.isNullOrEmpty()) {
-                        val json = JSONObject(jsonStr)
-                        val urlFromJson = json.optString(input)
-                        if (urlFromJson.isNotEmpty()) {
-                            return@withIO urlFromJson
-                        }
+                val jsonStr = client.newCall(req).execute().use { resp ->
+                    if (resp.isSuccessful) resp.body?.string() else null
+                }
+                if (!jsonStr.isNullOrEmpty()) {
+                    val urlFromJson = JSONObject(jsonStr).optString(input)
+                    if (urlFromJson.isNotEmpty()) {
+                        return@withIO urlFromJson
                     }
                 }
             } catch (_: Exception) {
