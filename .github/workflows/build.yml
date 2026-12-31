@@ -79,13 +79,13 @@ jobs:
             --build-cache --parallel --warning-mode all
 
       - name: Upload Debug APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: TTS-Server_${{ matrix.flavor }}_debug
           path: ${{ env.outputs_dir }}/apk/${{ matrix.flavor }}/debug/*.apk
 
       - name: Upload Release APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: TTS-Server_${{ matrix.flavor }}_release
           path: ${{ env.outputs_dir }}/apk/${{ matrix.flavor }}/release/*.apk
@@ -106,7 +106,7 @@ jobs:
         run: ./gradlew :app:lintAppDebug --console=plain
       - name: Upload lint report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: lint-report
           path: app/build/reports/lint-results-appDebug.*
