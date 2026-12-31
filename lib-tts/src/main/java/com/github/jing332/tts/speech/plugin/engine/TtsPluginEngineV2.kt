@@ -3,6 +3,7 @@ package com.github.jing332.tts.speech.plugin.engine
 import android.content.Context
 import android.util.Log
 import com.drake.net.Net
+import com.github.jing332.common.utils.HttpClients
 import com.github.jing332.database.entities.plugin.Plugin
 import com.github.jing332.database.entities.systts.source.PluginTtsSource
 import com.github.jing332.script.engine.RhinoScriptEngine
@@ -18,7 +19,6 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import org.mozilla.javascript.ScriptableObject
@@ -28,7 +28,6 @@ import org.mozilla.javascript.typedarrays.NativeTypedArrayView
 import java.io.ByteArrayInputStream
 import java.io.InputStream
 import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 
 open class TtsPluginEngineV2(val context: Context, var plugin: Plugin) {
     companion object {
@@ -152,12 +151,12 @@ open class TtsPluginEngineV2(val context: Context, var plugin: Plugin) {
             is CharSequence -> {
                 val str = result.toString()
                 if (str.startsWith("http")) {
-                    val client = OkHttpClient.Builder()
-                        .connectTimeout(timeoutMs, TimeUnit.MILLISECONDS)
-                        .readTimeout(timeoutMs, TimeUnit.MILLISECONDS)
-                        .build()
+                    val client = HttpClients.withTimeout(timeoutMs, timeoutMs)
                     val resp = client.newCall(Request.Builder().url(str).build()).execute()
-                    if (!resp.isSuccessful) throw RuntimeException("URL Fetch Error: ${resp.code}")
+                    if (!resp.isSuccessful) {
+                        resp.close()
+                        throw RuntimeException("URL Fetch Error: ${resp.code}")
+                    }
                     resp.body?.byteStream()
                 } else throw IllegalStateException(str)
             }
