@@ -54,11 +54,12 @@ object ZipUtils {
 
     @Throws(IOException::class)
     private suspend fun zipFolder(folder: File, zos: ZipOutputStream, parentPath: String) {
-        val files = folder.listFiles()
+        // 目录不可读时 listFiles() 返回 null：直接跳过，不能让备份整体 NPE 失败
+        val files = folder.listFiles() ?: return
         val buffer = ByteArray(4096)
         var bytesRead: Int
 
-        for (file in files!!) {
+        for (file in files) {
             if (!coroutineContext.isActive) break
 
             if (file.isDirectory) {
