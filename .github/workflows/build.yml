@@ -90,6 +90,27 @@ jobs:
           name: TTS-Server_${{ matrix.flavor }}_release
           path: ${{ env.outputs_dir }}/apk/${{ matrix.flavor }}/release/*.apk
 
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+      - name: Unit tests
+        run: ./gradlew testAppDebugUnitTest :lib-common:testDebugUnitTest :lib-tts:testDebugUnitTest :lib-server:testDebugUnitTest --console=plain
+      - name: Lint
+        run: ./gradlew :app:lintAppDebug --console=plain
+      - name: Upload lint report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lint-report
+          path: app/build/reports/lint-results-appDebug.*
+
   # 固定 pre-release：main 的 push / 手动触发时，把 release（R8 混淆）APK 传到 tag = pre-release 的预发布页
   # （每次先清旧 asset 再上传；PR 不发布）
   publish:
