@@ -7,6 +7,7 @@ import android.content.Intent
 import android.os.Process 
 import android.util.Log
 import com.github.jing332.compose.widgets.AsyncCircleImageSettings
+import com.github.jing332.common.utils.LegacyStorageMigration
 import com.github.jing332.database.entities.systts.SystemTtsV2
 import com.github.jing332.tts_server_android.conf.SystemTtsForwarderConfig
 import com.github.jing332.tts_server_android.constant.AppConst
@@ -22,6 +23,7 @@ import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 // 👇 新增：NetConfig 配置所需的包
 import com.drake.net.NetConfig
 import java.util.concurrent.TimeUnit
@@ -77,6 +79,12 @@ class App : Application() {
         )
 
         appScope.launch {
+            // 旧版本数据在 /storage/emulated/0 下，新版改到应用外部目录：启动时后台补拷一次
+            withContext(Dispatchers.IO) {
+                runCatching { LegacyStorageMigration.migrateIfNeeded(context) }
+                    .onFailure { Log.e(TAG, "legacy storage migration failed", it) }
+            }
+
             runCatching {
                 HanlpManager.initDir(
                     context.getExternalFilesDir("hanlp")?.absolutePath
