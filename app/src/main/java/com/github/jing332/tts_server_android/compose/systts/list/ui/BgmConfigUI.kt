@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.util.Log
 import android.provider.DocumentsContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -80,22 +81,26 @@ class BgmConfigUI : IConfigUI() {
 
         // SAF 选择（文档/文件夹树），不再需要全文件访问权限
         fun addMusicEntry(uri: Uri) {
+            // 持久化读取授权：应用重启后 BGM 仍可播放。
+            // 部分 provider（三方文件管理器/网盘）不支持持久授权会抛异常，
+            // 这里单独吞掉：本次会话仍可读，不能因为这一步失败就把条目丢掉。
             runCatching {
-                // 持久化读取授权：应用重启后 BGM 仍可播放
                 context.contentResolver.takePersistableUriPermission(
                     uri,
                     Intent.FLAG_GRANT_READ_URI_PERMISSION
                 )
-                onSystemTtsChange(
-                    systemTts.copy(
-                        config = config.copy(
-                            musicList = config.musicList.toMutableList().apply { add(uri.toString()) }
-                        )
+            }.onFailure {
+                Log.w("BgmConfigUI", "takePersistableUriPermission failed: $uri", it)
+            }
+
+            if (config.musicList.contains(uri.toString())) return
+            onSystemTtsChange(
+                systemTts.copy(
+                    config = config.copy(
+                        musicList = config.musicList.toMutableList().apply { add(uri.toString()) }
                     )
                 )
-            }.onFailure {
-                context.displayErrorDialog(it)
-            }
+            )
         }
 
         val filePicker =
