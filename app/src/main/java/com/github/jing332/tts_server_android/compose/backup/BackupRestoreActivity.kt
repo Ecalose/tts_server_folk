@@ -126,7 +126,13 @@ class BackupRestoreActivity : ComposeActivity() {
                             TextButton(onClick = {
                                 if (url.isBlank()) return@TextButton
                                 showUrlInputDialog = false
-                                urlConfirm = url.trim()
+                                val raw = url.trim()
+                                // 输入单个数字（0-9）时会先去远程 huifu.json 解析出真实地址。
+                                // 确认框必须展示解析后的 URL，否则用户看到的是 "0"、实际下载的却是远程给的地址。
+                                vm.viewModelScope.launch {
+                                    urlConfirm = runCatching { vm.resolveBackupUrl(raw) }
+                                        .getOrElse { raw }
+                                }
                             }) { Text(stringResource(R.string.confirm)) }
                         }
                     )
