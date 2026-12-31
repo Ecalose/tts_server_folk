@@ -15,9 +15,11 @@ class TimeoutWatchdogState(
     private val timeoutKeyword: String = "超时",
     private val warnLevel: Int = LogLevel.WARN,
 ) {
+    @Volatile
     var lastTimeoutAt: Long = 0L
         private set
 
+    @Volatile
     var lastAnyLogAt: Long = 0L
         private set
 

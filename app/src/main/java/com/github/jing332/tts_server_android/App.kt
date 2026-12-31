@@ -1,9 +1,12 @@
 package com.github.jing332.tts_server_android
 
 import android.annotation.SuppressLint
+import android.app.AlarmManager
 import android.app.Application
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Process 
 import android.util.Log
 import com.github.jing332.compose.widgets.AsyncCircleImageSettings
@@ -100,9 +103,29 @@ class App : Application() {
 
     @SuppressLint("UnspecifiedImmutableFlag")
     fun restart() {
-        val intent = packageManager.getLaunchIntentForPackage(packageName)!!
-        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        startActivity(intent)
+        val intent = packageManager.getLaunchIntentForPackage(packageName) ?: run {
+            Process.killProcess(Process.myPid())
+            return
+        }
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val pendingFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M)
+            PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        else PendingIntent.FLAG_CANCEL_CURRENT
+        val restartIntent = PendingIntent.getActivity(this, 0, intent, pendingFlags)
+
+        // 后台直接 startActivity 在 Android 10+ 会被后台启动限制拦掉（进程被杀、界面不回来），
+        // 改由 AlarmManager 触发：PendingIntent 由系统投递，不受该限制。
+        val am = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val triggerAt = System.currentTimeMillis() + 500L
+        runCatching {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms())
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, restartIntent)
+            else
+                am.set(AlarmManager.RTC_WAKEUP, triggerAt, restartIntent)
+        }.onFailure {
+            Log.e(TAG, "schedule restart alarm failed", it)
+            runCatching { am.set(AlarmManager.RTC_WAKEUP, triggerAt, restartIntent) }
+        }
         Process.killProcess(Process.myPid())
     }
 }
