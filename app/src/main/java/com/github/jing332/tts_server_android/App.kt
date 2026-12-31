@@ -5,6 +5,7 @@ import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.os.Process 
+import android.util.Log
 import com.github.jing332.compose.widgets.AsyncCircleImageSettings
 import com.github.jing332.database.entities.systts.SystemTtsV2
 import com.github.jing332.tts_server_android.conf.SystemTtsForwarderConfig
@@ -16,8 +17,10 @@ import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.annotation.DelicateCoilApi
 import coil3.request.crossfade
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
-import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 // 👇 新增：NetConfig 配置所需的包
 import com.drake.net.NetConfig
@@ -34,6 +37,9 @@ class App : Application() {
             private set
 
         val context: Context by lazy { instance }
+
+        /** 应用级协程作用域：替代原来的无父 Job 的全局作用域。SupervisorJob 保证单个子任务失败不牵连其它任务。 */
+        val appScope: CoroutineScope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
     }
 
     override fun attachBaseContext(base: Context) {
@@ -70,11 +76,13 @@ class App : Application() {
                 .build()
         )
 
-        GlobalScope.launch {
-            HanlpManager.initDir(
-                context.getExternalFilesDir("hanlp")?.absolutePath
-                    ?: "/data/data/$packageName/files/hanlp"
-            )
+        appScope.launch {
+            runCatching {
+                HanlpManager.initDir(
+                    context.getExternalFilesDir("hanlp")?.absolutePath
+                        ?: "/data/data/$packageName/files/hanlp"
+                )
+            }.onFailure { Log.e(TAG, "HanlpManager.initDir failed", it) }
 
             if (SystemTtsForwarderConfig.isAutoStart.value && !SysTtsForwarderService.isRunning) {
                 switchSysTtsForwarder()
