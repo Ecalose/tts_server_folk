@@ -127,44 +127,48 @@ class TtsLogViewModel : ViewModel() {
         return file.absolutePath
     }
 
+    // 监听器实例：onCleared 要注销，避免每进一次日志页就多一个永久监听器
+    private val systtsListener = SysttsLogger.LogListener { entry -> addLog(entry) }
+    private val pluginLogListener: (LogEntry) -> Unit = { entry -> addLog(entry) }
+    private val speechRuleLogListener: (LogEntry) -> Unit = { entry ->
+        Log.d(TAG, "speechRuleLog: ${entry.message.take(120)}")
+        addLog(entry)
+    }
+
+    // 统一的日志添加函数
+    private fun addLog(entry: LogEntry) {
+        runOnUI {
+            // 达到上限时自动清空日志
+            if (logs.size >= MAX_LOGS_BEFORE_CLEAR) {
+                logs.clear()
+                logs.add(LogEntry(
+                    level = LogLevel.WARN,
+                    message = "日志达到上限，已自动清空"
+                ))
+            }
+            logs.add(entry)
+        }
+    }
+
     init {
         try {
             viewModelScope.launch(Dispatchers.IO) {
                 pull()
-
-                // 统一的日志添加函数，满5000条自动清空
-                fun addLog(entry: LogEntry) {
-                    runOnUI {
-                        // 达到上限时自动清空日志
-                        if (logs.size >= MAX_LOGS_BEFORE_CLEAR) {
-                            logs.clear()
-                            logs.add(LogEntry(
-                                level = LogLevel.WARN,
-                                message = "日志达到上限，已自动清空"
-                            ))
-                        }
-                        logs.add(entry)
-                    }
-                }
-
-                SysttsLogger.register({ log ->
-                    addLog(log)
-                })
-
-                // 注册插件日志监听器
-                Console.globalPluginLogListener = { logEntry ->
-                    addLog(logEntry)
-                }
-
-                // 注册朗读规则日志监听器
-                Console.globalSpeechRuleLogListener = { logEntry ->
-                    Log.d(TAG, "globalSpeechRuleLogListener: ${logEntry.message}")
-                    addLog(logEntry)
-                }
+                SysttsLogger.register(systtsListener)
+                Console.globalPluginLogListener = pluginLogListener
+                Console.globalSpeechRuleLogListener = speechRuleLogListener
             }
         } catch (e: Exception) {
             Log.e(TAG, "init: ", e)
         }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        SysttsLogger.unregister(systtsListener)
+        // 只有当前 VM 是自己设上去的才清空，别把新开日志页的监听器清掉
+        if (Console.globalPluginLogListener === pluginLogListener) Console.globalPluginLogListener = null
+        if (Console.globalSpeechRuleLogListener === speechRuleLogListener) Console.globalSpeechRuleLogListener = null
     }
 
     fun add(line: String) {
