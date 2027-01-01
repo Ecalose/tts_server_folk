@@ -143,6 +143,12 @@ open class JsExtensions(open val context: Context, open val engineId: String = "
         return deleted
     }
 
+    /** 让脚本阻塞休眠 ms 毫秒（给规则作者用；忙等循环会占满一个核）。 */
+    @ScriptInterface
+    fun sleep(ms: Long) {
+        if (ms > 0) Thread.sleep(ms)
+    }
+
     @ScriptInterface
     fun randomUUID(): String = UUID.randomUUID().toString()
 
