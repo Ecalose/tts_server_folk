@@ -4,6 +4,7 @@ import android.content.Context
 import cn.hutool.core.lang.UUID
 import com.github.jing332.common.audio.AudioDecoder
 import com.github.jing332.common.utils.FileUtils
+import com.github.jing332.common.utils.ScriptDataDir
 import com.github.jing332.script.annotation.ScriptInterface
 import java.io.File
 import java.io.InputStream
@@ -110,7 +111,9 @@ open class JsExtensions(open val context: Context, open val engineId: String = "
     @JvmOverloads
     @ScriptInterface
     fun writeTxtFile(path: String, text: String, charset: String = "UTF-8") {
-        getFile(path).writeText(text, charset(charset))
+        // 规则会写 ../xiaoshuo/{书名}/{章节}.json 这类多级相对路径，父目录不存在时
+        // File.writeText 直接抛 FileNotFoundException，脚本 catch 吞掉 → 缓存永远存不上。
+        ScriptDataDir.writeText(getFile(path), text, charset(charset))
     }
 
     @ScriptInterface
