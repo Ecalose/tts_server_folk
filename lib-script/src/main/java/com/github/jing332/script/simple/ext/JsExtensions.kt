@@ -49,6 +49,13 @@ open class JsExtensions(open val context: Context, open val engineId: String = "
     }
 
     //****************文件操作******************//
+    /** 新的数据根：<externalFilesDir>/chajian/<engineId>（免存储权限）。 */
+    private fun newBaseDir(): File = File(scriptBaseDir(context), engineId)
+
+    /** 旧根（只读回退）：/storage/emulated/0/Download/chajian/<engineId>；不存在/不可读时为 null。 */
+    private fun legacyBaseDirOrNull(): File? =
+        ScriptDataDir.legacyEngineDir(engineId).takeIf { it.isDirectory }
+
     /**
      * 获取本地文件
      * @param path 相对路径
@@ -58,23 +65,21 @@ open class JsExtensions(open val context: Context, open val engineId: String = "
     fun getFile(path: String): File {
         // 插件文件根目录：应用专属外部目录 <externalFilesDir>/chajian/<engineId>（免存储权限）。
         // 原为 /storage/emulated/0/Download/chajian/<engineId>，Android 11+ 没有 MANAGE_EXTERNAL_STORAGE 会 EACCES。
-        val cachePath = File(scriptBaseDir(context), engineId).absolutePath
-
-        if (!FileUtils.exists(cachePath)) File(cachePath).mkdirs()
-        val aPath = if (path.startsWith(File.separator)) {
-            cachePath + path
-        } else {
-            cachePath + File.separator + path
-        }
-        return File(aPath)
+        val base = newBaseDir()
+        if (!FileUtils.exists(base.absolutePath)) base.mkdirs()
+        return ScriptDataDir.resolve(base, path)
     }
+
+    /** 读目标：新目录没有就回退旧目录（兼容升级前 / 外部工具写到旧目录的 data.json、../xiaoshuo）。 */
+    private fun getReadFile(path: String): File =
+        ScriptDataDir.resolveRead(newBaseDir(), legacyBaseDirOrNull(), path)
 
     /**
      * 读Bytes文件
      */
     @ScriptInterface
     fun readFile(path: String): ByteArray? {
-        val file = getFile(path)
+        val file = getReadFile(path)
         if (file.exists()) {
             return file.readBytes()
         }
@@ -86,7 +91,7 @@ open class JsExtensions(open val context: Context, open val engineId: String = "
      */
     @ScriptInterface
     fun readTxtFile(path: String): String {
-        val file = getFile(path)
+        val file = getReadFile(path)
         if (file.exists()) {
             return String(file.readBytes(), charset(charsetDetect(file)))
         }
@@ -101,7 +106,7 @@ open class JsExtensions(open val context: Context, open val engineId: String = "
 
     @ScriptInterface
     fun readTxtFile(path: String, charsetName: String): String {
-        val file = getFile(path)
+        val file = getReadFile(path)
         if (file.exists()) {
             return String(file.readBytes(), charset(charsetName))
         }
@@ -118,7 +123,7 @@ open class JsExtensions(open val context: Context, open val engineId: String = "
 
     @ScriptInterface
     fun fileExist(path: String): Boolean {
-        return FileUtils.exists(getFile(path))
+        return FileUtils.exists(getReadFile(path))
     }
 
     /**
