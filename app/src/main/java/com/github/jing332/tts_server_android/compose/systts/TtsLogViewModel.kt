@@ -1,6 +1,8 @@
 package com.github.jing332.tts_server_android.compose.systts
 
 import android.util.Log
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
@@ -9,7 +11,6 @@ import com.drake.net.utils.withMain
 import com.github.jing332.common.LogEntry
 import com.github.jing332.common.LogLevel
 import com.github.jing332.common.toLogLevel
-import com.github.jing332.common.utils.runOnUI
 import com.github.jing332.script.runtime.console.Console
 import com.github.jing332.tts_server_android.SysttsLogger
 import com.github.jing332.tts_server_android.constant.AppConst
@@ -22,8 +23,11 @@ class TtsLogViewModel : ViewModel() {
     companion object {
         const val TAG = "TtsLogViewModel"
 
-        // 日志总上限，达到后自动清空
-        const val MAX_LOGS_BEFORE_CLEAR = 500000
+        // 日志总上限，超出丢最旧的（原：50 万条 + 满即清空）
+        const val MAX_LOGS = 5000
+
+        /** 日志合批刷新间隔：规则每秒可能打几十条日志，逐条投主线程 + 重组会把界面拖死。 */
+        const val FLUSH_INTERVAL_MS = 120L
 
         // 支持的日志级别
         val LOG_LEVELS = listOf(
@@ -135,19 +139,44 @@ class TtsLogViewModel : ViewModel() {
         addLog(entry)
     }
 
-    // 统一的日志添加函数
-    private fun addLog(entry: LogEntry) {
-        runOnUI {
-            // 达到上限时自动清空日志
-            if (logs.size >= MAX_LOGS_BEFORE_CLEAR) {
-                logs.clear()
-                logs.add(LogEntry(
-                    level = LogLevel.WARN,
-                    message = "日志达到上限，已自动清空"
-                ))
+    // ---- 日志合批（可在任意线程调用 addLog） ----
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val pending = ArrayDeque<LogEntry>()
+    private val pendingLock = Any()
+    private var flushScheduled = false
+    private val flushRunnable = Runnable { flushPending() }
+
+    fun addLog(entry: LogEntry) {
+        synchronized(pendingLock) {
+            pending.addLast(entry)
+            if (!flushScheduled) {
+                flushScheduled = true
+                mainHandler.postDelayed(flushRunnable, FLUSH_INTERVAL_MS)
             }
-            logs.add(entry)
         }
+    }
+
+    private fun flushPending() {
+        val batch: List<LogEntry>
+        synchronized(pendingLock) {
+            batch = pending.toList()
+            pending.clear()
+            flushScheduled = false
+        }
+        if (batch.isEmpty()) return
+        appendBatch(batch)
+    }
+
+    /** 主线程调用：超出上限时丢最旧的，再整批加入。 */
+    private fun appendBatch(batch: List<LogEntry>) {
+        if (batch.size >= MAX_LOGS) {
+            logs.clear()
+            batch.takeLast(MAX_LOGS).forEach { logs.add(it) }
+            return
+        }
+        val overflow = logs.size + batch.size - MAX_LOGS
+        if (overflow > 0) logs.removeRange(0, overflow)
+        batch.forEach { logs.add(it) }
     }
 
     init {
@@ -169,6 +198,8 @@ class TtsLogViewModel : ViewModel() {
         // 只有当前 VM 是自己设上去的才清空，别把新开日志页的监听器清掉
         if (Console.globalPluginLogListener === pluginLogListener) Console.globalPluginLogListener = null
         if (Console.globalSpeechRuleLogListener === speechRuleLogListener) Console.globalSpeechRuleLogListener = null
+        mainHandler.removeCallbacks(flushRunnable)
+        synchronized(pendingLock) { pending.clear() }
     }
 
     fun add(line: String) {
