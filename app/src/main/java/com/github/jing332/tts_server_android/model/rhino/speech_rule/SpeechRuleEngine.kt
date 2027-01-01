@@ -23,10 +23,26 @@ class SpeechRuleEngine(
         const val FUNC_HANDLE_TEXT = "handleText"
         const val FUNC_SPLIT_TEXT = "splitText"
 
-        fun getTagName(context: Context, speechRule: SpeechRule, info: SpeechRuleInfo): String {
+        /**
+         * getTagName 只读调用规则里的 getTagName 函数。每条规则 eval 一次要解释 230KB 级 JS
+         * （多角色朗读规则实测 5273 行），列表页/标签编辑会逐行调用 → 缓存最近一次 eval 好的引擎。
+         */
+        @Volatile
+        private var tagNameEngine: Pair<String, SpeechRuleEngine>? = null   // Pair<ruleId+code, engine>
+
+        @Synchronized
+        private fun tagNameEngineFor(context: Context, speechRule: SpeechRule): SpeechRuleEngine {
+            val key = speechRule.ruleId + "\u0000" + speechRule.code
+            val cached = tagNameEngine
+            if (cached != null && cached.first == key) return cached.second
             val engine = SpeechRuleEngine(context, speechRule)
             engine.eval()
+            tagNameEngine = key to engine
+            return engine
+        }
 
+        fun getTagName(context: Context, speechRule: SpeechRule, info: SpeechRuleInfo): String {
+            val engine = tagNameEngineFor(context, speechRule)
             val tagName = try {
                 engine.getTagName(info.tag, info.tagData)
             } catch (_: NoSuchMethodException) {
