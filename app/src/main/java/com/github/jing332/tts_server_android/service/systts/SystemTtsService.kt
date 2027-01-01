@@ -373,7 +373,7 @@ class SystemTtsService : TextToSpeechService(), IEventDispatcher {
                 var isAudioOutputted = false
                 try {
                     // 🛠️ 增加 350 秒总保护（>请求超时上限300秒，给朗读规则处理与重试留足余量）
-                    withTimeoutOrNull(350000L) {
+                    val synthResult = withTimeoutOrNull(350000L) {
                         mTtsManager?.synthesize(
                             params = SystemParams(
                             text = request.charSequenceText.toString(),
@@ -397,13 +397,21 @@ class SystemTtsService : TextToSpeechService(), IEventDispatcher {
 
                             }
                         )
-                    }?.onSuccess {
-                        // 如果插件“跳过”了重试且没给音频，向系统报错
-                        if (!isAudioOutputted) {
-                            callback.error(TextToSpeech.ERROR_NETWORK_TIMEOUT)
+                    }
+                    if (synthResult == null) {
+                        // 350s 总超时（多角色规则首次分析新章节要串行多轮 LLM，可能超时）或 mTtsManager 为空。
+                        // 原实现这里什么都不做，finally 的 done() 会让阅读端以为「合成成功但没有音频」。
+                        Log.e(TAG, "Synthesize timeout(350s) or ttsManager missing")
+                        if (!isAudioOutputted) callback.error(TextToSpeech.ERROR_NETWORK_TIMEOUT)
+                    } else {
+                        synthResult.onSuccess {
+                            // 如果插件“跳过”了重试且没给音频，向系统报错
+                            if (!isAudioOutputted) {
+                                callback.error(TextToSpeech.ERROR_NETWORK_TIMEOUT)
+                            }
+                        }.onFailure {
+                            handleSynthesisError(it, callback)
                         }
-                    }?.onFailure {
-                        handleSynthesisError(it, callback)
                     }
                 } catch (e: Exception) {
                     Log.e(TAG, "Synthesize Interrupted: ${e.message}")
