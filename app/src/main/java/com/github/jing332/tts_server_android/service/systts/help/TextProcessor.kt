@@ -34,7 +34,9 @@ class TextProcessor : ITextProcessor {
     private val isReplaceEnabled: Boolean
         get() = SystemTtsConfig.isReplaceEnabled.value
 
-    private lateinit var engine: SpeechRuleEngine
+    private var engine: SpeechRuleEngine? = null
+    private var engineRuleId: String? = null
+    private var engineCode: String? = null
     private val textReplacer = TextReplacer()
 
     private var configs: List<TtsConfiguration> = emptyList()
@@ -53,14 +55,24 @@ class TextProcessor : ITextProcessor {
                 dbm.speechRuleDao.getByRuleId(ruleId)
                     ?: return Err(TextProcessorError.MissingRule(ruleId))
             logger.debug { "speechRule loaded: ruleId=${speechRule.ruleId}, name=${speechRule.name}" }
-            engine = SpeechRuleEngine(context, speechRule)
-            // 必须在 eval() 之前设置 console，否则 JavaScript 绑定的是默认 Console
-            logger.debug { "Before setting console: source=${engine.console.source}" }
-            engine.console = Console(Console.LogSource.SPEECH_RULE)
-            logger.debug { "After setting console: source=${engine.console.source}" }
-            engine.eval()
+            val reusable = engine
+            if (reusable != null && engineRuleId == speechRule.ruleId && engineCode == speechRule.code) {
+                // 规则没变：复用已 eval 的引擎。省掉重新解释整份规则（约 1~2 秒），
+                // 并保留规则 JS 的全局状态（规则内部的内存缓存），避免改配置被清空。
+                logger.debug { "reuse speech rule engine: ruleId=${speechRule.ruleId}" }
+            } else {
+                val newEngine = SpeechRuleEngine(context, speechRule)
+                // 必须在 eval() 之前设置 console，否则 JavaScript 绑定的是默认 Console
+                newEngine.console = Console(Console.LogSource.SPEECH_RULE)
+                newEngine.eval()
+                engine = newEngine
+                engineRuleId = speechRule.ruleId
+                engineCode = speechRule.code
+                logger.debug { "speech rule engine created: ruleId=${speechRule.ruleId}" }
+            }
+            val activeEngine = engine!!
             // 测试朗读规则日志是否工作 - 使用引擎的console
-            engine.console.info("[测试] 朗读规则引擎初始化完成: ruleId=${speechRule.ruleId}")
+            activeEngine.console.info("[测试] 朗读规则引擎初始化完成: ruleId=${speechRule.ruleId}")
             // 额外的直接测试
             Console.globalSpeechRuleLogListener?.let {
                 it(LogEntry(level=LogLevel.INFO, message="[直接测试] globalSpeechRuleLogListener可用", isSpeechRuleLog=true))
@@ -86,7 +98,8 @@ class TextProcessor : ITextProcessor {
         return if (!isSplitSentence) listOf(text)
         else if (isMultiVoice) {
             try {
-                engine.splitText(text).map { it.toString() }
+                val e = engine ?: return StringUtils.splitSentences(text)
+                e.splitText(text).map { it.toString() }
             } catch (_: NoSuchMethodException) {
                 StringUtils.splitSentences(text)
             }
@@ -128,7 +141,8 @@ class TextProcessor : ITextProcessor {
             if (presetConfig != null) {
                 splitAndAdd(text, presetConfig)
             } else if (isMultiVoice) {
-                val fragments = engine.handleText(replacedText, speechRules)
+                val e = engine ?: return Err(TextProcessorError.Initialization)
+                val fragments = e.handleText(replacedText, speechRules)
 
                 fragments.forEach { txtWithTag ->
                     if (txtWithTag.text.isNotBlank()) {
