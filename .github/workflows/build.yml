@@ -36,7 +36,7 @@ jobs:
           java-version: 25
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       # 签名：优先用仓库 Secrets 的 KEY_STORE（keystore 的 base64）+ STORE_PASSWORD/KEY_ALIAS/KEY_PASSWORD；
       # 没配置时退回仓库内的公开 CI keystore（ci-signing.jks），保证 pre-release 的 release APK 可安装且签名稳定。
@@ -101,7 +101,7 @@ jobs:
           distribution: temurin
           java-version: 25
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
       - name: Unit tests
         run: ./gradlew testAppDebugUnitTest :lib-common:testDebugUnitTest :lib-tts:testDebugUnitTest :lib-server:testDebugUnitTest --console=plain
       - name: Lint
