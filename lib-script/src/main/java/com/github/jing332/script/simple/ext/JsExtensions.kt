@@ -5,6 +5,7 @@ import cn.hutool.core.lang.UUID
 import com.github.jing332.common.audio.AudioDecoder
 import com.github.jing332.common.utils.FileUtils
 import com.github.jing332.common.utils.ScriptDataDir
+import com.github.jing332.common.utils.TextFileCache
 import com.github.jing332.script.annotation.ScriptInterface
 import java.io.File
 import java.io.InputStream
@@ -92,10 +93,11 @@ open class JsExtensions(open val context: Context, open val engineId: String = "
     @ScriptInterface
     fun readTxtFile(path: String): String {
         val file = getReadFile(path)
-        if (file.exists()) {
-            return String(file.readBytes(), charset(charsetDetect(file)))
-        }
-        return ""
+        if (!file.exists()) return ""
+        textFileCache.get(file)?.let { return it }
+        val text = String(file.readBytes(), charset(charsetDetect(file)))
+        textFileCache.put(file, text)
+        return text
     }
 
     /**
@@ -118,7 +120,10 @@ open class JsExtensions(open val context: Context, open val engineId: String = "
     fun writeTxtFile(path: String, text: String, charset: String = "UTF-8") {
         // 规则会写 ../xiaoshuo/{书名}/{章节}.json 这类多级相对路径，父目录不存在时
         // File.writeText 直接抛 FileNotFoundException，脚本 catch 吞掉 → 缓存永远存不上。
-        ScriptDataDir.writeText(getFile(path), text, charset(charset))
+        val file = getFile(path)
+        ScriptDataDir.writeText(file, text, charset(charset))
+        textFileCache.invalidate(file)
+        if (charset.equals("UTF-8", ignoreCase = true)) textFileCache.put(file, text)
     }
 
     @ScriptInterface
@@ -133,13 +138,18 @@ open class JsExtensions(open val context: Context, open val engineId: String = "
     @ScriptInterface
     fun deleteFile(path: String): Boolean {
         val file = getFile(path)
-        return file.delete()
+        val deleted = file.delete()
+        textFileCache.invalidate(file)
+        return deleted
     }
 
     @ScriptInterface
     fun randomUUID(): String = UUID.randomUUID().toString()
 
     companion object {
+        /** 所有脚本共用的文本文件缓存（key 为绝对路径）。 */
+        private val textFileCache by lazy { TextFileCache() }
+
         /** 插件脚本文件根目录（应用专属外部目录，免存储权限）；外部存储不可用时退回内部 filesDir。 */
         @JvmStatic
         fun scriptBaseDir(context: Context): File =
